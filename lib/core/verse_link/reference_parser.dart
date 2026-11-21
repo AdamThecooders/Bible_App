@@ -6,7 +6,7 @@ class ReferenceParser {
   ReferenceParser._();
 
   static final RegExp _refPattern = RegExp(
-    r'^\s*([1-3]?\s*[a-zA-Z][a-zA-Z\s\.]{0,30}?)\s+(\d+)(?:\s*[:\.\s]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$',
+    r'^\s*([1-3]?\s*[a-zA-Z][a-zA-Z\s\.]{0,30}?)\s*(\d+)(?:\s*[:\.\s]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$',
   );
 
   static const Map<String, int> _aliases = {

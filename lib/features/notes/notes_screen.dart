@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/database/database_providers.dart';
 import '../../core/routing/auth_gate.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../bible_reader/bible_reader_controller.dart';
 import 'note_editor_screen.dart';
 import 'notes_controller.dart';
+import 'verse_link_text_controller.dart';
 
 class NotesScreen extends ConsumerWidget {
   const NotesScreen({super.key});
@@ -27,6 +29,7 @@ class NotesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notesAsync = ref.watch(activeNotesStreamProvider);
     final selectedCategory = ref.watch(selectedNoteCategoryProvider);
+    final books = ref.read(kjvDatabaseProvider).getBooks();
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -165,6 +168,7 @@ class NotesScreen extends ConsumerWidget {
                     final item = notesList[index];
                     return _NoteCard(
                       item: item,
+                      books: books,
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -190,11 +194,13 @@ class NotesScreen extends ConsumerWidget {
 class _NoteCard extends StatelessWidget {
   const _NoteCard({
     required this.item,
+    required this.books,
     required this.onTap,
     required this.onAnchorTap,
   });
 
   final NoteWithAnchors item;
+  final List<BibleBook> books;
   final VoidCallback onTap;
   final ValueChanged<VerseAnchor> onAnchorTap;
 
@@ -263,13 +269,16 @@ class _NoteCard extends StatelessWidget {
               ),
               if (note.body.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(
-                  note.body,
+                VerseLinkRichText(
+                  text: note.body,
+                  anchors: item.anchors,
+                  books: books,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                  onAnchorTap: onAnchorTap,
                 ),
               ],
               if (item.anchors.isNotEmpty) ...[

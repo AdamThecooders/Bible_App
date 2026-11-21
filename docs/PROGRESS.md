@@ -8,7 +8,7 @@
 | Phase | Modules | Status |
 | :--- | :--- | :--- |
 | Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
-| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, **16/16** tests pass, debug APK builds (`build/app/outputs/flutter-apk/app-debug.apk`), cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. End-to-end live email verification & two-account code sharing ready for user validation. |
+| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, **21/21** tests pass, debug APK builds (`build/app/outputs/flutter-apk/app-debug.apk`), cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Added `@` inline verse-mention autocomplete (`@exodu3:14`, `@1peter`) with colored inline links in Notes. End-to-end live email verification & two-account code sharing ready for user validation. |
 | Phase 3 | 8 Friends, 9 Chat | Not started — needs `/plan` after Phase 2 live Firebase validation. |
 
 ## Key Decisions
@@ -32,9 +32,10 @@
   - Replaced `supabase_flutter` with `firebase_core: ^5.2.0`, `firebase_auth: ^7.1.0`, `cloud_firestore: ^7.2.0` and removed Supabase files.
   - Implemented `FirebaseAuthRepository`, `FirebaseNotesRemoteRepository` (`users/{uid}/notes/{noteId}`), `FirebaseProfileRepository` (`users/{uid}` + PII-free `public_profiles/{uid}`), and `FirebaseShareCodeRepository` (`shared_note_packs/{code}`).
   - Updated `AppConfig` (`BACKEND=firebase` default, `BACKEND=mock` toggle), `auth_providers.dart` (`isMockBackendProvider`), `main.dart`, `LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`, `OtpVerificationScreen` (dual-mode OTP + Firebase email-link verification UI), `ProfileScreen`, and `docs/FIREBASE_SETUP.md`.
+  - Added offline `@` inline Scripture mention autocomplete & auto-commit (`lib/core/verse_link/verse_mention_parser.dart`, `lib/features/notes/verse_link_text_controller.dart`) in `NoteEditorScreen` and `NotesScreen`: flexible spacing/casing (`@exodu3:14`, `@Exodus 3:14`, `@1`, `@1peter`), distinct blue inline link placeholders, automatic `VerseAnchor` attachment, cursor open-in-Reader action chip, and clickable Read/Preview mode.
 - **Verification (2026-11-21):**
   - `flutter analyze`: **0 issues**.
-  - `flutter test`: **16/16 passed** (`kjv_and_reference_test.dart`, `notes_database_test.dart`, `phase2_auth_and_gate_test.dart`, `phase2_sync_and_share_codes_test.dart`, `widget_test.dart`).
+  - `flutter test`: **21/21 passed** (`kjv_and_reference_test.dart`, `notes_database_test.dart`, `phase2_auth_and_gate_test.dart`, `phase2_sync_and_share_codes_test.dart`, `verse_mention_test.dart`, `widget_test.dart`).
   - `flutter build apk --debug`: succeeded (`build/app/outputs/flutter-apk/app-debug.apk`).
   - `emulator-5554`: installed debug APK, verified cold launch directly into KJV Reader (no login gate), verified online guest Profile tap triggers Sign In screen, and verified Airplane Mode cold launch + Profile tap shows non-blocking `"You are Offline"` sheet.
 
