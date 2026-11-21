@@ -58,6 +58,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         channel: _channel,
       );
       if (!mounted) return;
+      final activeSession = repo.currentSession;
+      if (activeSession != null) {
+        final target = await ref
+            .read(postLoginHandoffProvider)
+            .completeLogin(activeSession);
+        if (mounted) context.go(target);
+        return;
+      }
       context.push(
         '/auth/otp',
         extra: OtpScreenArgs(
@@ -105,7 +113,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   value: OtpChannel.email,
                   icon: const Icon(Icons.email_outlined),
                   label: Text(
-                    repo.usesVerificationLinks ? 'Email Link' : 'Email OTP',
+                    repo.isMockMode ? 'Email OTP' : 'Email',
                   ),
                 ),
                 const ButtonSegment(
@@ -188,9 +196,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Text(
-                      repo.usesVerificationLinks
-                          ? 'Register & Send Verification Link'
-                          : 'Send Verification OTP',
+                      repo.isMockMode
+                          ? 'Send Verification OTP'
+                          : 'Create Account',
                     ),
             ),
             const SizedBox(height: 12),

@@ -95,6 +95,60 @@ class MockProfiles extends Table {
   Set<Column<Object>> get primaryKey => {userId};
 }
 
+/// Persistent mock friendships table used ONLY in mock mode (Module 8).
+class MockFriendships extends Table {
+  TextColumn get pairId => text()();
+  TextColumn get requesterId => text()();
+  TextColumn get addresseeId => text()();
+  TextColumn get status => text()(); // 'pending' | 'accepted' | 'blocked'
+  TextColumn get blockedBy => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {pairId};
+}
+
+/// Persistent mock conversations table used ONLY in mock mode (Module 9).
+class MockConversations extends Table {
+  TextColumn get id => text()();
+  TextColumn get type => text()(); // 'dm' | 'group'
+  TextColumn get dmPairId => text().nullable()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get createdBy => text()();
+  TextColumn get memberIdsJson => text()();
+  TextColumn get memberNamesJson => text()();
+  TextColumn get lastMessageText => text().withDefault(const Constant(''))();
+  TextColumn get lastMessageSenderId => text().nullable()();
+  TextColumn get lastMessageType =>
+      text().withDefault(const Constant('system'))();
+  DateTimeColumn get lastMessageAt => dateTime()();
+  TextColumn get lastReadAtJson => text().withDefault(const Constant('{}'))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Persistent mock messages table used ONLY in mock mode (Module 9).
+class MockMessages extends Table {
+  TextColumn get id => text()();
+  TextColumn get conversationId => text()();
+  TextColumn get senderId => text()();
+  TextColumn get senderName => text()();
+  TextColumn get type => text()(); // 'text' | 'verse' | 'share_code' | 'system'
+  TextColumn get bodyText => text().withDefault(const Constant(''))();
+  TextColumn get verseAnchorJson => text().nullable()();
+  TextColumn get shareCode => text().nullable()();
+  TextColumn get shareCodeTitle => text().nullable()();
+  IntColumn get shareCodeNoteCount => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class NoteWithAnchors {
   const NoteWithAnchors({
     required this.note,
@@ -127,6 +181,9 @@ class SharedNoteDraft {
     MockCloudNotes,
     MockSharedPacks,
     MockProfiles,
+    MockFriendships,
+    MockConversations,
+    MockMessages,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -147,7 +204,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -159,6 +216,11 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(mockCloudNotes);
             await m.createTable(mockSharedPacks);
             await m.createTable(mockProfiles);
+          }
+          if (from < 3) {
+            await m.createTable(mockFriendships);
+            await m.createTable(mockConversations);
+            await m.createTable(mockMessages);
           }
         },
         beforeOpen: (details) async {
@@ -372,7 +434,7 @@ class AppDatabase extends _$AppDatabase {
       final existing = await (select(notes)..where((n) => n.id.equals(id)))
           .getSingleOrNull();
       final remoteUtc = updatedAt.toUtc();
-      if (existing != null && existing.updatedAt.toUtc().isAfter(remoteUtc)) {
+      if (existing != null && !remoteUtc.isAfter(existing.updatedAt.toUtc())) {
         return;
       }
 
@@ -399,8 +461,8 @@ class AppDatabase extends _$AppDatabase {
             title: Value(title),
             body: Value(body),
             category: Value(category),
-            isImported: Value(isImported),
-            sourceCode: Value(sourceCode),
+            isImported: Value(isImported || existing.isImported),
+            sourceCode: Value(sourceCode ?? existing.sourceCode),
             updatedAt: Value(remoteUtc),
             isDeleted: Value(isDeleted),
             syncStatus: const Value('synced'),

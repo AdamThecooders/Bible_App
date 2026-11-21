@@ -4,8 +4,8 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// This security rules file assumes the following Firestore collections
-// for the KJV Bible App (Standard Edition, Rules v2):
+// This security rules file assumes the following Cloud Firestore collections
+// for the KJV Bible App (Standard Edition, Rules v2 — Phases 2 & 3):
 //
 // 1. Collection: users
 //    Document ID: {uid} (must equal authenticated Firebase Auth UID)
@@ -27,11 +27,24 @@ rules_version = '2';
 //    Fields:
 //      - uid: string (required, must equal {uid}, immutable)
 //      - displayName: string (required, 1..80 chars after trim)
+//      - displayNameLower: string (optional for Phase 2 backwards compatibility;
+//            when present, 1..80 trimmed chars == displayName.trim().lower())
 //      - bio: string (required, 0..300 chars)
 //      - createdAt: timestamp (required, immutable after create)
 //      - updatedAt: timestamp (required)
 //
-// 3. Subcollection: users/{uid}/notes
+// 3. Collection: email_lookups
+//    Document ID: {emailHash} (64 lowercase hex chars = SHA-256 of normalized email)
+//    Access: Privacy-preserving exact-email discovery for Module 8.
+//            - get: Authenticated exact-hash lookup only.
+//            - list: STRICTLY DENIED (prevents enumerating email hashes).
+//            - create/update/delete: Owner only (uid == request.auth.uid).
+//    Fields:
+//      - uid: string (required, 1..128 chars, must equal auth.uid, immutable)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// 4. Subcollection: users/{uid}/notes
 //    Document ID: {noteId} (client-generated UUID v4 string, 1..128 chars)
 //    Access: Strictly owner-only read, create, update, and delete.
 //            Does not require parent users/{uid} document to pre-exist so
@@ -46,7 +59,7 @@ rules_version = '2';
 //      - updatedAt: timestamp (required)
 //      - isDeleted: bool (required)
 //
-// 4. Collection: shared_note_packs
+// 5. Collection: shared_note_packs
 //    Document ID: {code} (share code string, 4..32 chars, e.g., KJV-7X92-AB)
 //    Access (Rule 5 Public/Private Privacy):
 //      - get: Any authenticated user knowing the exact {code} can fetch/preview.
@@ -66,6 +79,78 @@ rules_version = '2';
 //      - notes: list (required, 1..100 SharedNoteItem maps, immutable)
 //      - createdAt: timestamp (required, immutable)
 //      - updatedAt: timestamp (required)
+//
+// 6. Collection: friendships (Module 8)
+//    Document ID: {pairId} (deterministic minUid + '_' + maxUid, 3..257 chars)
+//    Access:
+//      - get: Participant only (and non-existent doc check only when {pairId}
+//             belongs to request.auth.uid so third parties cannot probe the
+//             social graph via an existence oracle).
+//      - list: Authenticated queries scoped to participants arrayContains auth.uid.
+//      - create: Authenticated requester creating 'pending' or 'blocked'.
+//      - update: Valid state transitions only:
+//                pending -> accepted (addresseeId only)
+//                pending/accepted -> blocked (either participant, blockedBy == auth.uid)
+//      - delete: Either participant when pending/accepted; blocker only when blocked.
+//    Fields:
+//      - pairId: string (required, must equal {pairId}, immutable)
+//      - participants: list<string> (required, size == 2, sorted min < max, immutable)
+//      - requesterId: string (required, in participants, immutable)
+//      - addresseeId: string (required, in participants, != requesterId, immutable)
+//      - status: string (required, 'pending' | 'accepted' | 'blocked')
+//      - blockedBy: string | null (required, in participants if blocked else null)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// 7. Collection: conversations (Module 9 — DM & Group Chat)
+//    Document ID: {conversationId} ('dm_' + dmPairId for DM; non-'dm_' ID for group)
+//    Access:
+//      - get: Member only (and non-existent doc check only for caller's own
+//             deterministic 'dm_{pairId}' before creating a DM).
+//      - list: Authenticated queries scoped to memberIds arrayContains auth.uid.
+//      - create: Authenticated creator in memberIds; DM requires accepted friendship,
+//                Group requires >= 2 distinct members.
+//      - update: Active members only; immutable metadata protected; lastReadAt
+//                updates restricted to caller's own UID timestamp; DM updates
+//                other than lastReadAt require accepted friendship; Group leave
+//                allows removing only self (down to 0 members) without renaming;
+//                Group member removal restricted to createdBy.
+//      - delete: Denied.
+//    Fields:
+//      - id: string (required, must equal {conversationId}, 4..260 chars, immutable)
+//      - type: string (required, 'dm' | 'group', immutable)
+//      - dmPairId: string | null (required, sorted pairId for DM, null for group, immutable)
+//      - title: string (required, 0..80 for DM, 1..80 trimmed for group)
+//      - createdBy: string (required, 1..128 chars, immutable)
+//      - memberIds: list<string> (required, 0..50 unique UIDs; == 2 for DM; >= 2 on group create)
+//      - memberNames: map<string, string> (required, <= 50 entries)
+//      - lastMessageText: string (required, 0..500 chars)
+//      - lastMessageSenderId: string | null (required, null or 1..128 chars)
+//      - lastMessageType: string (required, 'text' | 'verse' | 'share_code' | 'system')
+//      - lastMessageAt: timestamp (required)
+//      - lastReadAt: map<string, timestamp> (required, <= 50 entries)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// 8. Subcollection: conversations/{conversationId}/messages (Module 9)
+//    Document ID: {messageId} (client-generated UUID string, 1..128 chars)
+//    Access:
+//      - read: Authenticated members of the existing parent conversation.
+//      - create: Authenticated members of the parent conversation (including
+//                atomic create-conversation + initial-message batches); DM posts
+//                require an accepted friendship. senderId must equal auth.uid.
+//      - update, delete: Denied (append-only message log).
+//    Fields:
+//      - id: string (required, must equal {messageId}, 1..128 chars)
+//      - senderId: string (required, must equal auth.uid, 1..128 chars)
+//      - senderName: string (required, 1..80 trimmed chars)
+//      - type: string (required, 'text' | 'verse' | 'share_code' | 'system')
+//      - text: string (required, 0..4000 chars; >= 1 trimmed char for text/system)
+//      - verseAnchor: VerseAnchor | null (required; valid VerseAnchor for 'verse', else null)
+//      - shareCode: string | null (required; 4..32 chars for 'share_code', else null)
+//      - shareCodeTitle: string | null (required; optional 0..120 for 'share_code', else null)
+//      - shareCodeNoteCount: int | null (required; optional 1..100 for 'share_code', else null)
+//      - createdAt: timestamp (required)
 //
 // ===============================================================
 
@@ -153,6 +238,46 @@ service cloud.firestore {
         (data[field] is string && data[field].size() <= maxLen);
     }
 
+    // Check whether a deterministic pairId (minUid + '_' + maxUid) includes the caller's UID.
+    // Prevents third parties from probing non-existent friendships/DMs as an existence oracle.
+    function pairIdIncludesAuthUid(pairId) {
+      let uid = request.auth.uid;
+      let uidLen = uid.size();
+      return pairId.size() > uidLen + 1 &&
+        (pairId[0 : uidLen + 1] == uid + '_' ||
+         pairId[pairId.size() - uidLen - 1 : pairId.size()] == '_' + uid);
+    }
+
+    // Check whether a conversationId is a deterministic DM ID ('dm_' + pairId) for the caller.
+    function isDmConversationIdForAuthUid(conversationId) {
+      return conversationId.size() > 3 &&
+        conversationId[0 : 3] == 'dm_' &&
+        pairIdIncludesAuthUid(conversationId[3 : conversationId.size()]);
+    }
+
+    // Verify that an accepted friendship exists for the given deterministic pairId.
+    function isAcceptedFriendship(pairId) {
+      return exists(/databases/$(database)/documents/friendships/$(pairId)) &&
+        get(/databases/$(database)/documents/friendships/$(pairId)).data.status == 'accepted';
+    }
+
+    // Ensure any update to conversations.lastReadAt touches ONLY the caller's own UID with a timestamp.
+    function isValidLastReadAtUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReadAt']) ||
+        (request.resource.data.lastReadAt.diff(resource.data.lastReadAt).affectedKeys().hasOnly([request.auth.uid]) &&
+         request.auth.uid in request.resource.data.lastReadAt &&
+         request.resource.data.lastReadAt[request.auth.uid] is timestamp);
+    }
+
+    // Check whether the authenticated user can post messages to a conversation.
+    function canPostToConversation(conv) {
+      return request.auth.uid in conv.memberIds &&
+        (conv.type == 'group' ||
+         (conv.type == 'dm' &&
+          conv.dmPairId is string &&
+          isAcceptedFriendship(conv.dmPairId)));
+    }
+
     // Validate structured VerseAnchor map ({id?, bookId, bookName, chapter, verseStart, verseEnd?}).
     function isValidVerseAnchor(anchor) {
       return anchor is map &&
@@ -200,12 +325,23 @@ service cloud.firestore {
     }
 
     function isValidPublicProfile(data, uid) {
-      return hasOnlyAllowedFields(['uid', 'displayName', 'bio', 'createdAt', 'updatedAt']) &&
+      return hasOnlyAllowedFields(['uid', 'displayName', 'displayNameLower', 'bio', 'createdAt', 'updatedAt']) &&
         hasRequiredFields(['uid', 'displayName', 'bio', 'createdAt', 'updatedAt']) &&
         validStringLength(data.uid, 1, 128) &&
         data.uid == uid &&
         validNonEmptyTrimmedString(data.displayName, 1, 80) &&
+        (!('displayNameLower' in data) ||
+         (validNonEmptyTrimmedString(data.displayNameLower, 1, 80) &&
+          data.displayNameLower == data.displayName.trim().lower())) &&
         validStringLength(data.bio, 0, 300) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmailLookup(data) {
+      return hasOnlyAllowedFields(['uid', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['uid', 'createdAt', 'updatedAt']) &&
+        validStringLength(data.uid, 1, 128) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -247,6 +383,137 @@ service cloud.firestore {
         isValidSharedNoteItem(data.notes[0]) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, pairId) {
+      return hasOnlyAllowedFields([
+          'pairId', 'participants', 'requesterId', 'addresseeId',
+          'status', 'blockedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'pairId', 'participants', 'requesterId', 'addresseeId',
+          'status', 'blockedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength(pairId, 3, 257) &&
+        validStringLength(data.pairId, 3, 257) &&
+        data.pairId == pairId &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        validStringLength(data.participants[0], 1, 128) &&
+        validStringLength(data.participants[1], 1, 128) &&
+        data.participants[0] < data.participants[1] &&
+        pairId == data.participants[0] + '_' + data.participants[1] &&
+        validStringLength(data.requesterId, 1, 128) &&
+        validStringLength(data.addresseeId, 1, 128) &&
+        data.requesterId in data.participants &&
+        data.addresseeId in data.participants &&
+        data.requesterId != data.addresseeId &&
+        data.status in ['pending', 'accepted', 'blocked'] &&
+        ((data.status == 'blocked' &&
+          data.blockedBy is string &&
+          data.blockedBy in data.participants) ||
+         (data.status != 'blocked' &&
+          data.blockedBy == null)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, conversationId) {
+      return hasOnlyAllowedFields([
+          'id', 'type', 'dmPairId', 'title', 'createdBy',
+          'memberIds', 'memberNames', 'lastMessageText', 'lastMessageSenderId',
+          'lastMessageType', 'lastMessageAt', 'lastReadAt', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'type', 'dmPairId', 'title', 'createdBy',
+          'memberIds', 'memberNames', 'lastMessageText', 'lastMessageSenderId',
+          'lastMessageType', 'lastMessageAt', 'lastReadAt', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength(conversationId, 4, 260) &&
+        validStringLength(data.id, 4, 260) &&
+        data.id == conversationId &&
+        data.type in ['dm', 'group'] &&
+        validStringLength(data.createdBy, 1, 128) &&
+        data.memberIds is list &&
+        data.memberIds.size() <= 50 &&
+        data.memberIds.toSet().size() == data.memberIds.size() &&
+        (data.memberIds.size() == 0 || validStringLength(data.memberIds[0], 1, 128)) &&
+        (data.memberIds.size() < 2 || validStringLength(data.memberIds[1], 1, 128)) &&
+        data.memberNames is map &&
+        data.memberNames.size() <= 50 &&
+        (!(request.auth.uid in data.memberNames) ||
+         validStringLength(data.memberNames[request.auth.uid], 0, 80)) &&
+        data.lastReadAt is map &&
+        data.lastReadAt.size() <= 50 &&
+        (!(request.auth.uid in data.lastReadAt) ||
+         data.lastReadAt[request.auth.uid] is timestamp) &&
+        validStringLength(data.lastMessageText, 0, 500) &&
+        (data.lastMessageSenderId == null ||
+         validStringLength(data.lastMessageSenderId, 1, 128)) &&
+        data.lastMessageType in ['text', 'verse', 'share_code', 'system'] &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        ((data.type == 'dm' &&
+          data.memberIds.size() == 2 &&
+          data.memberIds[0] < data.memberIds[1] &&
+          data.dmPairId is string &&
+          data.dmPairId == data.memberIds[0] + '_' + data.memberIds[1] &&
+          conversationId == 'dm_' + data.dmPairId &&
+          validStringLength(data.title, 0, 80) &&
+          data.memberNames.keys().hasOnly(data.memberIds) &&
+          (!(data.memberIds[0] in data.memberNames) ||
+           validStringLength(data.memberNames[data.memberIds[0]], 0, 80)) &&
+          (!(data.memberIds[1] in data.memberNames) ||
+           validStringLength(data.memberNames[data.memberIds[1]], 0, 80)) &&
+          data.lastReadAt.keys().hasOnly(data.memberIds) &&
+          (!(data.memberIds[0] in data.lastReadAt) ||
+           data.lastReadAt[data.memberIds[0]] is timestamp) &&
+          (!(data.memberIds[1] in data.lastReadAt) ||
+           data.lastReadAt[data.memberIds[1]] is timestamp)) ||
+         (data.type == 'group' &&
+          conversationId[0 : 3] != 'dm_' &&
+          data.dmPairId == null &&
+          validNonEmptyTrimmedString(data.title, 1, 80)));
+    }
+
+    function isValidMessage(data, messageId) {
+      return hasOnlyAllowedFields([
+          'id', 'senderId', 'senderName', 'type', 'text',
+          'verseAnchor', 'shareCode', 'shareCodeTitle', 'shareCodeNoteCount', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'senderId', 'senderName', 'type', 'text',
+          'verseAnchor', 'shareCode', 'shareCodeTitle', 'shareCodeNoteCount', 'createdAt'
+        ]) &&
+        validStringLength(messageId, 1, 128) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == messageId &&
+        validStringLength(data.senderId, 1, 128) &&
+        validNonEmptyTrimmedString(data.senderName, 1, 80) &&
+        data.type in ['text', 'verse', 'share_code', 'system'] &&
+        validStringLength(data.text, 0, 4000) &&
+        (((data.type == 'text' || data.type == 'system') &&
+          data.text.trim().size() >= 1 &&
+          data.verseAnchor == null &&
+          data.shareCode == null &&
+          data.shareCodeTitle == null &&
+          data.shareCodeNoteCount == null) ||
+         (data.type == 'verse' &&
+          isValidVerseAnchor(data.verseAnchor) &&
+          data.shareCode == null &&
+          data.shareCodeTitle == null &&
+          data.shareCodeNoteCount == null) ||
+         (data.type == 'share_code' &&
+          data.verseAnchor == null &&
+          validStringLength(data.shareCode, 4, 32) &&
+          (data.shareCodeTitle == null ||
+           validStringLength(data.shareCodeTitle, 0, 120)) &&
+          (data.shareCodeNoteCount == null ||
+           (data.shareCodeNoteCount is int &&
+            data.shareCodeNoteCount >= 1 &&
+            data.shareCodeNoteCount <= 100)))) &&
+        data.createdAt is timestamp;
     }
 
     // ===============================================================
@@ -292,6 +559,26 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Privacy-preserving exact-email lookup keyed by SHA-256 hex digest.
+    // Listing is strictly forbidden to prevent email-hash enumeration.
+    match /email_lookups/{emailHash} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        emailHash.matches('^[0-9a-f]{64}$') &&
+        isValidEmailLookup(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        emailHash.matches('^[0-9a-f]{64}$') &&
+        resource.data.uid == request.auth.uid &&
+        isValidEmailLookup(request.resource.data) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() &&
+        resource.data.uid == request.auth.uid;
+    }
+
     // Shared note packs keyed by human-readable share code (e.g., KJV-7X92-AB).
     // Rule 5 Privacy: Exact-code get is allowed for any signed-in user to preview/import;
     // list queries can ONLY return the caller's own packs or packs marked isPublic == true.
@@ -313,6 +600,106 @@ service cloud.firestore {
         request.resource.data.code == resource.data.code &&
         request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isDocOwner();
+    }
+
+    // Friendships & blocks (Module 8), keyed by deterministic minUid + '_' + maxUid.
+    match /friendships/{pairId} {
+      allow get: if isAuthenticated() &&
+        ((resource == null && pairIdIncludesAuthUid(pairId)) ||
+         (resource != null && request.auth.uid in resource.data.participants));
+      allow list: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated() &&
+        isValidFriendship(request.resource.data, pairId) &&
+        request.resource.data.requesterId == request.auth.uid &&
+        ((request.resource.data.status == 'pending' &&
+          request.resource.data.blockedBy == null) ||
+         (request.resource.data.status == 'blocked' &&
+          request.resource.data.blockedBy == request.auth.uid));
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants &&
+        isValidFriendship(request.resource.data, pairId) &&
+        areImmutableFieldsUnchanged(['pairId', 'participants', 'requesterId', 'addresseeId', 'createdAt']) &&
+        request.resource.data.pairId == resource.data.pairId &&
+        request.resource.data.participants == resource.data.participants &&
+        request.resource.data.requesterId == resource.data.requesterId &&
+        request.resource.data.addresseeId == resource.data.addresseeId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        ((resource.data.status == 'pending' &&
+          request.auth.uid == resource.data.addresseeId &&
+          request.resource.data.status == 'accepted' &&
+          request.resource.data.blockedBy == null) ||
+         (resource.data.status != 'blocked' &&
+          request.resource.data.status == 'blocked' &&
+          request.resource.data.blockedBy == request.auth.uid));
+      allow delete: if isAuthenticated() &&
+        request.auth.uid in resource.data.participants &&
+        (resource.data.status == 'pending' ||
+         resource.data.status == 'accepted' ||
+         (resource.data.status == 'blocked' &&
+          resource.data.blockedBy == request.auth.uid));
+    }
+
+    // Real-time 1-on-1 DM and Group Chat conversations (Module 9).
+    match /conversations/{conversationId} {
+      allow get: if isAuthenticated() &&
+        ((resource == null && isDmConversationIdForAuthUid(conversationId)) ||
+         (resource != null && request.auth.uid in resource.data.memberIds));
+      allow list: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberIds;
+      allow create: if isAuthenticated() &&
+        isValidConversation(request.resource.data, conversationId) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.memberNames.keys().hasOnly(request.resource.data.memberIds) &&
+        request.resource.data.lastReadAt.keys().hasOnly(request.resource.data.memberIds) &&
+        ((request.resource.data.type == 'dm' &&
+          isAcceptedFriendship(request.resource.data.dmPairId)) ||
+         (request.resource.data.type == 'group' &&
+          request.resource.data.memberIds.size() >= 2));
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberIds &&
+        isValidConversation(request.resource.data, conversationId) &&
+        areImmutableFieldsUnchanged(['id', 'type', 'dmPairId', 'createdBy', 'createdAt']) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.type == resource.data.type &&
+        request.resource.data.dmPairId == resource.data.dmPairId &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidLastReadAtUpdate() &&
+        ((resource.data.type == 'dm' &&
+          areImmutableFieldsUnchanged(['memberIds', 'title']) &&
+          request.resource.data.memberIds == resource.data.memberIds &&
+          request.resource.data.title == resource.data.title &&
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastReadAt']) ||
+           isAcceptedFriendship(resource.data.dmPairId))) ||
+         (resource.data.type == 'group' &&
+          ((!(request.auth.uid in request.resource.data.memberIds) &&
+            request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1 &&
+            resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+            areImmutableFieldsUnchanged(['title']) &&
+            request.resource.data.title == resource.data.title) ||
+           (request.auth.uid in request.resource.data.memberIds &&
+            (areImmutableFieldsUnchanged(['memberIds']) ||
+             request.resource.data.memberIds.hasAll(resource.data.memberIds) ||
+             request.auth.uid == resource.data.createdBy)))));
+      allow delete: if false;
+
+      // Append-only real-time chat messages scoped to parent conversation members.
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds;
+        allow create: if isAuthenticated() &&
+          isValidMessage(request.resource.data, messageId) &&
+          request.resource.data.senderId == request.auth.uid &&
+          ((exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+            canPostToConversation(get(/databases/$(database)/documents/conversations/$(conversationId)).data)) ||
+           (!exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+            existsAfter(/databases/$(database)/documents/conversations/$(conversationId)) &&
+            canPostToConversation(getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data)));
+        allow update, delete: if false;
+      }
     }
 
     // Default deny catch-all for any unmatched path.

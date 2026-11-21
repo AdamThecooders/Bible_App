@@ -9,6 +9,9 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_verification_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/bible_reader/bible_reader_screen.dart';
+import '../../features/chat/chat_room_screen.dart';
+import '../../features/chat/create_group_chat_screen.dart';
+import '../../features/friends/friend_profile_screen.dart';
 import '../../features/notes/notes_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -24,7 +27,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/bible',
     redirect: (context, state) {
       final loc = state.matchedLocation;
-      const gated = ['/social', '/profile', '/share', '/import-code'];
+      const gated = [
+        '/social',
+        '/profile',
+        '/share',
+        '/import-code',
+        '/friends',
+        '/chat',
+      ];
       final isGated = gated.any((p) => loc == p || loc.startsWith('$p/'));
       if (!isGated) return null;
 
@@ -125,6 +135,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/import-code',
         builder: (context, state) => ImportCodeScreen(
           initialCode: state.uri.queryParameters['code'],
+        ),
+      ),
+      GoRoute(
+        path: '/friends/:uid',
+        builder: (context, state) => FriendProfileScreen(
+          friendUid: state.pathParameters['uid']!,
+        ),
+      ),
+      GoRoute(
+        path: '/chat/new-group',
+        builder: (context, state) => const CreateGroupChatScreen(),
+      ),
+      GoRoute(
+        path: '/chat/:conversationId',
+        builder: (context, state) => ChatRoomScreen(
+          conversationId: state.pathParameters['conversationId']!,
         ),
       ),
     ],

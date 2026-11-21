@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +9,13 @@ import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../auth/auth_models.dart';
 import '../auth/auth_providers.dart';
+
+/// Deterministic SHA-256 hex digest of a normalized email address, used for
+/// privacy-preserving exact-email friend discovery without exposing PII.
+String hashEmailForLookup(String email) {
+  final normalized = email.trim().toLowerCase();
+  return sha256.convert(utf8.encode(normalized)).toString();
+}
 
 class UserProfile {
   const UserProfile({
@@ -141,6 +151,9 @@ class FirebaseProfileRepository implements ProfileRepository {
   DocumentReference<Map<String, dynamic>> _publicRef(String uid) =>
       _firestore.collection('public_profiles').doc(uid);
 
+  DocumentReference<Map<String, dynamic>> _emailLookupRef(String email) =>
+      _firestore.collection('email_lookups').doc(hashEmailForLookup(email));
+
   @override
   Future<UserProfile> ensureProfile(AuthSession session) async {
     final userRef = _userRef(session.userId);
@@ -157,6 +170,7 @@ class FirebaseProfileRepository implements ProfileRepository {
           (pubData?['displayName'] as String?) ??
           session.displayName,
     );
+    final resolvedNameLower = resolvedName.toLowerCase();
     final resolvedBio = _sanitizeBio(
       (userData?['bio'] as String?) ?? (pubData?['bio'] as String?) ?? '',
     );
@@ -165,7 +179,22 @@ class FirebaseProfileRepository implements ProfileRepository {
     final resolvedPhone =
         _sanitizePhone((userData?['phone'] as String?) ?? session.phone);
 
-    if (!userDoc.exists || !pubDoc.exists) {
+    DocumentSnapshot<Map<String, dynamic>>? emailLookupDoc;
+    DocumentReference<Map<String, dynamic>>? emailLookupRef;
+    if (resolvedEmail != null) {
+      emailLookupRef = _emailLookupRef(resolvedEmail);
+      emailLookupDoc = await emailLookupRef.get();
+    }
+
+    final needsPublicBackfill = pubDoc.exists &&
+        (pubData?['displayNameLower'] as String?) != resolvedNameLower;
+    final needsEmailLookupCreate =
+        emailLookupRef != null && emailLookupDoc != null && !emailLookupDoc.exists;
+
+    if (!userDoc.exists ||
+        !pubDoc.exists ||
+        needsPublicBackfill ||
+        needsEmailLookupCreate) {
       final batch = _firestore.batch();
       if (!userDoc.exists) {
         batch.set(userRef, {
@@ -181,7 +210,21 @@ class FirebaseProfileRepository implements ProfileRepository {
         batch.set(pubRef, {
           'uid': session.userId,
           'displayName': resolvedName,
+          'displayNameLower': resolvedNameLower,
           'bio': resolvedBio,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else if (needsPublicBackfill) {
+        batch.update(pubRef, {
+          'displayName': resolvedName,
+          'displayNameLower': resolvedNameLower,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      if (needsEmailLookupCreate) {
+        batch.set(emailLookupRef, {
+          'uid': session.userId,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -207,6 +250,7 @@ class FirebaseProfileRepository implements ProfileRepository {
     String? phone,
   }) async {
     final cleanName = _sanitizeDisplayName(displayName);
+    final cleanNameLower = cleanName.toLowerCase();
     final cleanBio = _sanitizeBio(bio);
     final cleanEmail = _sanitizeEmail(email);
     final cleanPhone = _sanitizePhone(phone);
@@ -216,6 +260,13 @@ class FirebaseProfileRepository implements ProfileRepository {
     final snapshots = await Future.wait([userRef.get(), pubRef.get()]);
     final userExists = snapshots[0].exists;
     final pubExists = snapshots[1].exists;
+
+    DocumentReference<Map<String, dynamic>>? emailLookupRef;
+    bool emailLookupExists = false;
+    if (cleanEmail != null) {
+      emailLookupRef = _emailLookupRef(cleanEmail);
+      emailLookupExists = (await emailLookupRef.get()).exists;
+    }
 
     final batch = _firestore.batch();
     if (userExists) {
@@ -240,6 +291,7 @@ class FirebaseProfileRepository implements ProfileRepository {
     if (pubExists) {
       batch.update(pubRef, {
         'displayName': cleanName,
+        'displayNameLower': cleanNameLower,
         'bio': cleanBio,
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -247,7 +299,16 @@ class FirebaseProfileRepository implements ProfileRepository {
       batch.set(pubRef, {
         'uid': userId,
         'displayName': cleanName,
+        'displayNameLower': cleanNameLower,
         'bio': cleanBio,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    if (emailLookupRef != null && !emailLookupExists) {
+      batch.set(emailLookupRef, {
+        'uid': userId,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });

@@ -2932,6 +2932,2000 @@ class MockProfilesCompanion extends UpdateCompanion<MockProfile> {
   }
 }
 
+class $MockFriendshipsTable extends MockFriendships
+    with TableInfo<$MockFriendshipsTable, MockFriendship> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MockFriendshipsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pairIdMeta = const VerificationMeta('pairId');
+  @override
+  late final GeneratedColumn<String> pairId = GeneratedColumn<String>(
+    'pair_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requesterIdMeta = const VerificationMeta(
+    'requesterId',
+  );
+  @override
+  late final GeneratedColumn<String> requesterId = GeneratedColumn<String>(
+    'requester_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addresseeIdMeta = const VerificationMeta(
+    'addresseeId',
+  );
+  @override
+  late final GeneratedColumn<String> addresseeId = GeneratedColumn<String>(
+    'addressee_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _blockedByMeta = const VerificationMeta(
+    'blockedBy',
+  );
+  @override
+  late final GeneratedColumn<String> blockedBy = GeneratedColumn<String>(
+    'blocked_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    pairId,
+    requesterId,
+    addresseeId,
+    status,
+    blockedBy,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mock_friendships';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MockFriendship> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('pair_id')) {
+      context.handle(
+        _pairIdMeta,
+        pairId.isAcceptableOrUnknown(data['pair_id']!, _pairIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pairIdMeta);
+    }
+    if (data.containsKey('requester_id')) {
+      context.handle(
+        _requesterIdMeta,
+        requesterId.isAcceptableOrUnknown(
+          data['requester_id']!,
+          _requesterIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_requesterIdMeta);
+    }
+    if (data.containsKey('addressee_id')) {
+      context.handle(
+        _addresseeIdMeta,
+        addresseeId.isAcceptableOrUnknown(
+          data['addressee_id']!,
+          _addresseeIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_addresseeIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('blocked_by')) {
+      context.handle(
+        _blockedByMeta,
+        blockedBy.isAcceptableOrUnknown(data['blocked_by']!, _blockedByMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pairId};
+  @override
+  MockFriendship map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MockFriendship(
+      pairId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pair_id'],
+      )!,
+      requesterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}requester_id'],
+      )!,
+      addresseeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}addressee_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      blockedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}blocked_by'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MockFriendshipsTable createAlias(String alias) {
+    return $MockFriendshipsTable(attachedDatabase, alias);
+  }
+}
+
+class MockFriendship extends DataClass implements Insertable<MockFriendship> {
+  final String pairId;
+  final String requesterId;
+  final String addresseeId;
+  final String status;
+  final String? blockedBy;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const MockFriendship({
+    required this.pairId,
+    required this.requesterId,
+    required this.addresseeId,
+    required this.status,
+    this.blockedBy,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['pair_id'] = Variable<String>(pairId);
+    map['requester_id'] = Variable<String>(requesterId);
+    map['addressee_id'] = Variable<String>(addresseeId);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || blockedBy != null) {
+      map['blocked_by'] = Variable<String>(blockedBy);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  MockFriendshipsCompanion toCompanion(bool nullToAbsent) {
+    return MockFriendshipsCompanion(
+      pairId: Value(pairId),
+      requesterId: Value(requesterId),
+      addresseeId: Value(addresseeId),
+      status: Value(status),
+      blockedBy: blockedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(blockedBy),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MockFriendship.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MockFriendship(
+      pairId: serializer.fromJson<String>(json['pairId']),
+      requesterId: serializer.fromJson<String>(json['requesterId']),
+      addresseeId: serializer.fromJson<String>(json['addresseeId']),
+      status: serializer.fromJson<String>(json['status']),
+      blockedBy: serializer.fromJson<String?>(json['blockedBy']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pairId': serializer.toJson<String>(pairId),
+      'requesterId': serializer.toJson<String>(requesterId),
+      'addresseeId': serializer.toJson<String>(addresseeId),
+      'status': serializer.toJson<String>(status),
+      'blockedBy': serializer.toJson<String?>(blockedBy),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  MockFriendship copyWith({
+    String? pairId,
+    String? requesterId,
+    String? addresseeId,
+    String? status,
+    Value<String?> blockedBy = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => MockFriendship(
+    pairId: pairId ?? this.pairId,
+    requesterId: requesterId ?? this.requesterId,
+    addresseeId: addresseeId ?? this.addresseeId,
+    status: status ?? this.status,
+    blockedBy: blockedBy.present ? blockedBy.value : this.blockedBy,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MockFriendship copyWithCompanion(MockFriendshipsCompanion data) {
+    return MockFriendship(
+      pairId: data.pairId.present ? data.pairId.value : this.pairId,
+      requesterId: data.requesterId.present
+          ? data.requesterId.value
+          : this.requesterId,
+      addresseeId: data.addresseeId.present
+          ? data.addresseeId.value
+          : this.addresseeId,
+      status: data.status.present ? data.status.value : this.status,
+      blockedBy: data.blockedBy.present ? data.blockedBy.value : this.blockedBy,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockFriendship(')
+          ..write('pairId: $pairId, ')
+          ..write('requesterId: $requesterId, ')
+          ..write('addresseeId: $addresseeId, ')
+          ..write('status: $status, ')
+          ..write('blockedBy: $blockedBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    pairId,
+    requesterId,
+    addresseeId,
+    status,
+    blockedBy,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MockFriendship &&
+          other.pairId == this.pairId &&
+          other.requesterId == this.requesterId &&
+          other.addresseeId == this.addresseeId &&
+          other.status == this.status &&
+          other.blockedBy == this.blockedBy &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MockFriendshipsCompanion extends UpdateCompanion<MockFriendship> {
+  final Value<String> pairId;
+  final Value<String> requesterId;
+  final Value<String> addresseeId;
+  final Value<String> status;
+  final Value<String?> blockedBy;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const MockFriendshipsCompanion({
+    this.pairId = const Value.absent(),
+    this.requesterId = const Value.absent(),
+    this.addresseeId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.blockedBy = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MockFriendshipsCompanion.insert({
+    required String pairId,
+    required String requesterId,
+    required String addresseeId,
+    required String status,
+    this.blockedBy = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : pairId = Value(pairId),
+       requesterId = Value(requesterId),
+       addresseeId = Value(addresseeId),
+       status = Value(status),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MockFriendship> custom({
+    Expression<String>? pairId,
+    Expression<String>? requesterId,
+    Expression<String>? addresseeId,
+    Expression<String>? status,
+    Expression<String>? blockedBy,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pairId != null) 'pair_id': pairId,
+      if (requesterId != null) 'requester_id': requesterId,
+      if (addresseeId != null) 'addressee_id': addresseeId,
+      if (status != null) 'status': status,
+      if (blockedBy != null) 'blocked_by': blockedBy,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MockFriendshipsCompanion copyWith({
+    Value<String>? pairId,
+    Value<String>? requesterId,
+    Value<String>? addresseeId,
+    Value<String>? status,
+    Value<String?>? blockedBy,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MockFriendshipsCompanion(
+      pairId: pairId ?? this.pairId,
+      requesterId: requesterId ?? this.requesterId,
+      addresseeId: addresseeId ?? this.addresseeId,
+      status: status ?? this.status,
+      blockedBy: blockedBy ?? this.blockedBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pairId.present) {
+      map['pair_id'] = Variable<String>(pairId.value);
+    }
+    if (requesterId.present) {
+      map['requester_id'] = Variable<String>(requesterId.value);
+    }
+    if (addresseeId.present) {
+      map['addressee_id'] = Variable<String>(addresseeId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (blockedBy.present) {
+      map['blocked_by'] = Variable<String>(blockedBy.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockFriendshipsCompanion(')
+          ..write('pairId: $pairId, ')
+          ..write('requesterId: $requesterId, ')
+          ..write('addresseeId: $addresseeId, ')
+          ..write('status: $status, ')
+          ..write('blockedBy: $blockedBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MockConversationsTable extends MockConversations
+    with TableInfo<$MockConversationsTable, MockConversation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MockConversationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dmPairIdMeta = const VerificationMeta(
+    'dmPairId',
+  );
+  @override
+  late final GeneratedColumn<String> dmPairId = GeneratedColumn<String>(
+    'dm_pair_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdsJsonMeta = const VerificationMeta(
+    'memberIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> memberIdsJson = GeneratedColumn<String>(
+    'member_ids_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberNamesJsonMeta = const VerificationMeta(
+    'memberNamesJson',
+  );
+  @override
+  late final GeneratedColumn<String> memberNamesJson = GeneratedColumn<String>(
+    'member_names_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastMessageTextMeta = const VerificationMeta(
+    'lastMessageText',
+  );
+  @override
+  late final GeneratedColumn<String> lastMessageText = GeneratedColumn<String>(
+    'last_message_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _lastMessageSenderIdMeta =
+      const VerificationMeta('lastMessageSenderId');
+  @override
+  late final GeneratedColumn<String> lastMessageSenderId =
+      GeneratedColumn<String>(
+        'last_message_sender_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastMessageTypeMeta = const VerificationMeta(
+    'lastMessageType',
+  );
+  @override
+  late final GeneratedColumn<String> lastMessageType = GeneratedColumn<String>(
+    'last_message_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('system'),
+  );
+  static const VerificationMeta _lastMessageAtMeta = const VerificationMeta(
+    'lastMessageAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastMessageAt =
+      GeneratedColumn<DateTime>(
+        'last_message_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _lastReadAtJsonMeta = const VerificationMeta(
+    'lastReadAtJson',
+  );
+  @override
+  late final GeneratedColumn<String> lastReadAtJson = GeneratedColumn<String>(
+    'last_read_at_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    dmPairId,
+    title,
+    createdBy,
+    memberIdsJson,
+    memberNamesJson,
+    lastMessageText,
+    lastMessageSenderId,
+    lastMessageType,
+    lastMessageAt,
+    lastReadAtJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mock_conversations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MockConversation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('dm_pair_id')) {
+      context.handle(
+        _dmPairIdMeta,
+        dmPairId.isAcceptableOrUnknown(data['dm_pair_id']!, _dmPairIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('member_ids_json')) {
+      context.handle(
+        _memberIdsJsonMeta,
+        memberIdsJson.isAcceptableOrUnknown(
+          data['member_ids_json']!,
+          _memberIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdsJsonMeta);
+    }
+    if (data.containsKey('member_names_json')) {
+      context.handle(
+        _memberNamesJsonMeta,
+        memberNamesJson.isAcceptableOrUnknown(
+          data['member_names_json']!,
+          _memberNamesJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_memberNamesJsonMeta);
+    }
+    if (data.containsKey('last_message_text')) {
+      context.handle(
+        _lastMessageTextMeta,
+        lastMessageText.isAcceptableOrUnknown(
+          data['last_message_text']!,
+          _lastMessageTextMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_message_sender_id')) {
+      context.handle(
+        _lastMessageSenderIdMeta,
+        lastMessageSenderId.isAcceptableOrUnknown(
+          data['last_message_sender_id']!,
+          _lastMessageSenderIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_message_type')) {
+      context.handle(
+        _lastMessageTypeMeta,
+        lastMessageType.isAcceptableOrUnknown(
+          data['last_message_type']!,
+          _lastMessageTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_message_at')) {
+      context.handle(
+        _lastMessageAtMeta,
+        lastMessageAt.isAcceptableOrUnknown(
+          data['last_message_at']!,
+          _lastMessageAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastMessageAtMeta);
+    }
+    if (data.containsKey('last_read_at_json')) {
+      context.handle(
+        _lastReadAtJsonMeta,
+        lastReadAtJson.isAcceptableOrUnknown(
+          data['last_read_at_json']!,
+          _lastReadAtJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MockConversation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MockConversation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      dmPairId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dm_pair_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      memberIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_ids_json'],
+      )!,
+      memberNamesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_names_json'],
+      )!,
+      lastMessageText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_message_text'],
+      )!,
+      lastMessageSenderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_message_sender_id'],
+      ),
+      lastMessageType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_message_type'],
+      )!,
+      lastMessageAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_message_at'],
+      )!,
+      lastReadAtJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_read_at_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MockConversationsTable createAlias(String alias) {
+    return $MockConversationsTable(attachedDatabase, alias);
+  }
+}
+
+class MockConversation extends DataClass
+    implements Insertable<MockConversation> {
+  final String id;
+  final String type;
+  final String? dmPairId;
+  final String title;
+  final String createdBy;
+  final String memberIdsJson;
+  final String memberNamesJson;
+  final String lastMessageText;
+  final String? lastMessageSenderId;
+  final String lastMessageType;
+  final DateTime lastMessageAt;
+  final String lastReadAtJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const MockConversation({
+    required this.id,
+    required this.type,
+    this.dmPairId,
+    required this.title,
+    required this.createdBy,
+    required this.memberIdsJson,
+    required this.memberNamesJson,
+    required this.lastMessageText,
+    this.lastMessageSenderId,
+    required this.lastMessageType,
+    required this.lastMessageAt,
+    required this.lastReadAtJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    if (!nullToAbsent || dmPairId != null) {
+      map['dm_pair_id'] = Variable<String>(dmPairId);
+    }
+    map['title'] = Variable<String>(title);
+    map['created_by'] = Variable<String>(createdBy);
+    map['member_ids_json'] = Variable<String>(memberIdsJson);
+    map['member_names_json'] = Variable<String>(memberNamesJson);
+    map['last_message_text'] = Variable<String>(lastMessageText);
+    if (!nullToAbsent || lastMessageSenderId != null) {
+      map['last_message_sender_id'] = Variable<String>(lastMessageSenderId);
+    }
+    map['last_message_type'] = Variable<String>(lastMessageType);
+    map['last_message_at'] = Variable<DateTime>(lastMessageAt);
+    map['last_read_at_json'] = Variable<String>(lastReadAtJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  MockConversationsCompanion toCompanion(bool nullToAbsent) {
+    return MockConversationsCompanion(
+      id: Value(id),
+      type: Value(type),
+      dmPairId: dmPairId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dmPairId),
+      title: Value(title),
+      createdBy: Value(createdBy),
+      memberIdsJson: Value(memberIdsJson),
+      memberNamesJson: Value(memberNamesJson),
+      lastMessageText: Value(lastMessageText),
+      lastMessageSenderId: lastMessageSenderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastMessageSenderId),
+      lastMessageType: Value(lastMessageType),
+      lastMessageAt: Value(lastMessageAt),
+      lastReadAtJson: Value(lastReadAtJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MockConversation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MockConversation(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      dmPairId: serializer.fromJson<String?>(json['dmPairId']),
+      title: serializer.fromJson<String>(json['title']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      memberIdsJson: serializer.fromJson<String>(json['memberIdsJson']),
+      memberNamesJson: serializer.fromJson<String>(json['memberNamesJson']),
+      lastMessageText: serializer.fromJson<String>(json['lastMessageText']),
+      lastMessageSenderId: serializer.fromJson<String?>(
+        json['lastMessageSenderId'],
+      ),
+      lastMessageType: serializer.fromJson<String>(json['lastMessageType']),
+      lastMessageAt: serializer.fromJson<DateTime>(json['lastMessageAt']),
+      lastReadAtJson: serializer.fromJson<String>(json['lastReadAtJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'dmPairId': serializer.toJson<String?>(dmPairId),
+      'title': serializer.toJson<String>(title),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'memberIdsJson': serializer.toJson<String>(memberIdsJson),
+      'memberNamesJson': serializer.toJson<String>(memberNamesJson),
+      'lastMessageText': serializer.toJson<String>(lastMessageText),
+      'lastMessageSenderId': serializer.toJson<String?>(lastMessageSenderId),
+      'lastMessageType': serializer.toJson<String>(lastMessageType),
+      'lastMessageAt': serializer.toJson<DateTime>(lastMessageAt),
+      'lastReadAtJson': serializer.toJson<String>(lastReadAtJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  MockConversation copyWith({
+    String? id,
+    String? type,
+    Value<String?> dmPairId = const Value.absent(),
+    String? title,
+    String? createdBy,
+    String? memberIdsJson,
+    String? memberNamesJson,
+    String? lastMessageText,
+    Value<String?> lastMessageSenderId = const Value.absent(),
+    String? lastMessageType,
+    DateTime? lastMessageAt,
+    String? lastReadAtJson,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => MockConversation(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    dmPairId: dmPairId.present ? dmPairId.value : this.dmPairId,
+    title: title ?? this.title,
+    createdBy: createdBy ?? this.createdBy,
+    memberIdsJson: memberIdsJson ?? this.memberIdsJson,
+    memberNamesJson: memberNamesJson ?? this.memberNamesJson,
+    lastMessageText: lastMessageText ?? this.lastMessageText,
+    lastMessageSenderId: lastMessageSenderId.present
+        ? lastMessageSenderId.value
+        : this.lastMessageSenderId,
+    lastMessageType: lastMessageType ?? this.lastMessageType,
+    lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+    lastReadAtJson: lastReadAtJson ?? this.lastReadAtJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MockConversation copyWithCompanion(MockConversationsCompanion data) {
+    return MockConversation(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      dmPairId: data.dmPairId.present ? data.dmPairId.value : this.dmPairId,
+      title: data.title.present ? data.title.value : this.title,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      memberIdsJson: data.memberIdsJson.present
+          ? data.memberIdsJson.value
+          : this.memberIdsJson,
+      memberNamesJson: data.memberNamesJson.present
+          ? data.memberNamesJson.value
+          : this.memberNamesJson,
+      lastMessageText: data.lastMessageText.present
+          ? data.lastMessageText.value
+          : this.lastMessageText,
+      lastMessageSenderId: data.lastMessageSenderId.present
+          ? data.lastMessageSenderId.value
+          : this.lastMessageSenderId,
+      lastMessageType: data.lastMessageType.present
+          ? data.lastMessageType.value
+          : this.lastMessageType,
+      lastMessageAt: data.lastMessageAt.present
+          ? data.lastMessageAt.value
+          : this.lastMessageAt,
+      lastReadAtJson: data.lastReadAtJson.present
+          ? data.lastReadAtJson.value
+          : this.lastReadAtJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockConversation(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('dmPairId: $dmPairId, ')
+          ..write('title: $title, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('memberIdsJson: $memberIdsJson, ')
+          ..write('memberNamesJson: $memberNamesJson, ')
+          ..write('lastMessageText: $lastMessageText, ')
+          ..write('lastMessageSenderId: $lastMessageSenderId, ')
+          ..write('lastMessageType: $lastMessageType, ')
+          ..write('lastMessageAt: $lastMessageAt, ')
+          ..write('lastReadAtJson: $lastReadAtJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    type,
+    dmPairId,
+    title,
+    createdBy,
+    memberIdsJson,
+    memberNamesJson,
+    lastMessageText,
+    lastMessageSenderId,
+    lastMessageType,
+    lastMessageAt,
+    lastReadAtJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MockConversation &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.dmPairId == this.dmPairId &&
+          other.title == this.title &&
+          other.createdBy == this.createdBy &&
+          other.memberIdsJson == this.memberIdsJson &&
+          other.memberNamesJson == this.memberNamesJson &&
+          other.lastMessageText == this.lastMessageText &&
+          other.lastMessageSenderId == this.lastMessageSenderId &&
+          other.lastMessageType == this.lastMessageType &&
+          other.lastMessageAt == this.lastMessageAt &&
+          other.lastReadAtJson == this.lastReadAtJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MockConversationsCompanion extends UpdateCompanion<MockConversation> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<String?> dmPairId;
+  final Value<String> title;
+  final Value<String> createdBy;
+  final Value<String> memberIdsJson;
+  final Value<String> memberNamesJson;
+  final Value<String> lastMessageText;
+  final Value<String?> lastMessageSenderId;
+  final Value<String> lastMessageType;
+  final Value<DateTime> lastMessageAt;
+  final Value<String> lastReadAtJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const MockConversationsCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.dmPairId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.memberIdsJson = const Value.absent(),
+    this.memberNamesJson = const Value.absent(),
+    this.lastMessageText = const Value.absent(),
+    this.lastMessageSenderId = const Value.absent(),
+    this.lastMessageType = const Value.absent(),
+    this.lastMessageAt = const Value.absent(),
+    this.lastReadAtJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MockConversationsCompanion.insert({
+    required String id,
+    required String type,
+    this.dmPairId = const Value.absent(),
+    this.title = const Value.absent(),
+    required String createdBy,
+    required String memberIdsJson,
+    required String memberNamesJson,
+    this.lastMessageText = const Value.absent(),
+    this.lastMessageSenderId = const Value.absent(),
+    this.lastMessageType = const Value.absent(),
+    required DateTime lastMessageAt,
+    this.lastReadAtJson = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       type = Value(type),
+       createdBy = Value(createdBy),
+       memberIdsJson = Value(memberIdsJson),
+       memberNamesJson = Value(memberNamesJson),
+       lastMessageAt = Value(lastMessageAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MockConversation> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<String>? dmPairId,
+    Expression<String>? title,
+    Expression<String>? createdBy,
+    Expression<String>? memberIdsJson,
+    Expression<String>? memberNamesJson,
+    Expression<String>? lastMessageText,
+    Expression<String>? lastMessageSenderId,
+    Expression<String>? lastMessageType,
+    Expression<DateTime>? lastMessageAt,
+    Expression<String>? lastReadAtJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (dmPairId != null) 'dm_pair_id': dmPairId,
+      if (title != null) 'title': title,
+      if (createdBy != null) 'created_by': createdBy,
+      if (memberIdsJson != null) 'member_ids_json': memberIdsJson,
+      if (memberNamesJson != null) 'member_names_json': memberNamesJson,
+      if (lastMessageText != null) 'last_message_text': lastMessageText,
+      if (lastMessageSenderId != null)
+        'last_message_sender_id': lastMessageSenderId,
+      if (lastMessageType != null) 'last_message_type': lastMessageType,
+      if (lastMessageAt != null) 'last_message_at': lastMessageAt,
+      if (lastReadAtJson != null) 'last_read_at_json': lastReadAtJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MockConversationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? type,
+    Value<String?>? dmPairId,
+    Value<String>? title,
+    Value<String>? createdBy,
+    Value<String>? memberIdsJson,
+    Value<String>? memberNamesJson,
+    Value<String>? lastMessageText,
+    Value<String?>? lastMessageSenderId,
+    Value<String>? lastMessageType,
+    Value<DateTime>? lastMessageAt,
+    Value<String>? lastReadAtJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MockConversationsCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      dmPairId: dmPairId ?? this.dmPairId,
+      title: title ?? this.title,
+      createdBy: createdBy ?? this.createdBy,
+      memberIdsJson: memberIdsJson ?? this.memberIdsJson,
+      memberNamesJson: memberNamesJson ?? this.memberNamesJson,
+      lastMessageText: lastMessageText ?? this.lastMessageText,
+      lastMessageSenderId: lastMessageSenderId ?? this.lastMessageSenderId,
+      lastMessageType: lastMessageType ?? this.lastMessageType,
+      lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+      lastReadAtJson: lastReadAtJson ?? this.lastReadAtJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (dmPairId.present) {
+      map['dm_pair_id'] = Variable<String>(dmPairId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (memberIdsJson.present) {
+      map['member_ids_json'] = Variable<String>(memberIdsJson.value);
+    }
+    if (memberNamesJson.present) {
+      map['member_names_json'] = Variable<String>(memberNamesJson.value);
+    }
+    if (lastMessageText.present) {
+      map['last_message_text'] = Variable<String>(lastMessageText.value);
+    }
+    if (lastMessageSenderId.present) {
+      map['last_message_sender_id'] = Variable<String>(
+        lastMessageSenderId.value,
+      );
+    }
+    if (lastMessageType.present) {
+      map['last_message_type'] = Variable<String>(lastMessageType.value);
+    }
+    if (lastMessageAt.present) {
+      map['last_message_at'] = Variable<DateTime>(lastMessageAt.value);
+    }
+    if (lastReadAtJson.present) {
+      map['last_read_at_json'] = Variable<String>(lastReadAtJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockConversationsCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('dmPairId: $dmPairId, ')
+          ..write('title: $title, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('memberIdsJson: $memberIdsJson, ')
+          ..write('memberNamesJson: $memberNamesJson, ')
+          ..write('lastMessageText: $lastMessageText, ')
+          ..write('lastMessageSenderId: $lastMessageSenderId, ')
+          ..write('lastMessageType: $lastMessageType, ')
+          ..write('lastMessageAt: $lastMessageAt, ')
+          ..write('lastReadAtJson: $lastReadAtJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MockMessagesTable extends MockMessages
+    with TableInfo<$MockMessagesTable, MockMessage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MockMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderIdMeta = const VerificationMeta(
+    'senderId',
+  );
+  @override
+  late final GeneratedColumn<String> senderId = GeneratedColumn<String>(
+    'sender_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderNameMeta = const VerificationMeta(
+    'senderName',
+  );
+  @override
+  late final GeneratedColumn<String> senderName = GeneratedColumn<String>(
+    'sender_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyTextMeta = const VerificationMeta(
+    'bodyText',
+  );
+  @override
+  late final GeneratedColumn<String> bodyText = GeneratedColumn<String>(
+    'body_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _verseAnchorJsonMeta = const VerificationMeta(
+    'verseAnchorJson',
+  );
+  @override
+  late final GeneratedColumn<String> verseAnchorJson = GeneratedColumn<String>(
+    'verse_anchor_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareCodeMeta = const VerificationMeta(
+    'shareCode',
+  );
+  @override
+  late final GeneratedColumn<String> shareCode = GeneratedColumn<String>(
+    'share_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareCodeTitleMeta = const VerificationMeta(
+    'shareCodeTitle',
+  );
+  @override
+  late final GeneratedColumn<String> shareCodeTitle = GeneratedColumn<String>(
+    'share_code_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareCodeNoteCountMeta =
+      const VerificationMeta('shareCodeNoteCount');
+  @override
+  late final GeneratedColumn<int> shareCodeNoteCount = GeneratedColumn<int>(
+    'share_code_note_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    conversationId,
+    senderId,
+    senderName,
+    type,
+    bodyText,
+    verseAnchorJson,
+    shareCode,
+    shareCodeTitle,
+    shareCodeNoteCount,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mock_messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MockMessage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('sender_id')) {
+      context.handle(
+        _senderIdMeta,
+        senderId.isAcceptableOrUnknown(data['sender_id']!, _senderIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_senderIdMeta);
+    }
+    if (data.containsKey('sender_name')) {
+      context.handle(
+        _senderNameMeta,
+        senderName.isAcceptableOrUnknown(data['sender_name']!, _senderNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_senderNameMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('body_text')) {
+      context.handle(
+        _bodyTextMeta,
+        bodyText.isAcceptableOrUnknown(data['body_text']!, _bodyTextMeta),
+      );
+    }
+    if (data.containsKey('verse_anchor_json')) {
+      context.handle(
+        _verseAnchorJsonMeta,
+        verseAnchorJson.isAcceptableOrUnknown(
+          data['verse_anchor_json']!,
+          _verseAnchorJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('share_code')) {
+      context.handle(
+        _shareCodeMeta,
+        shareCode.isAcceptableOrUnknown(data['share_code']!, _shareCodeMeta),
+      );
+    }
+    if (data.containsKey('share_code_title')) {
+      context.handle(
+        _shareCodeTitleMeta,
+        shareCodeTitle.isAcceptableOrUnknown(
+          data['share_code_title']!,
+          _shareCodeTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('share_code_note_count')) {
+      context.handle(
+        _shareCodeNoteCountMeta,
+        shareCodeNoteCount.isAcceptableOrUnknown(
+          data['share_code_note_count']!,
+          _shareCodeNoteCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MockMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MockMessage(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      senderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender_id'],
+      )!,
+      senderName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender_name'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      bodyText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_text'],
+      )!,
+      verseAnchorJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verse_anchor_json'],
+      ),
+      shareCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_code'],
+      ),
+      shareCodeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_code_title'],
+      ),
+      shareCodeNoteCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}share_code_note_count'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MockMessagesTable createAlias(String alias) {
+    return $MockMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class MockMessage extends DataClass implements Insertable<MockMessage> {
+  final String id;
+  final String conversationId;
+  final String senderId;
+  final String senderName;
+  final String type;
+  final String bodyText;
+  final String? verseAnchorJson;
+  final String? shareCode;
+  final String? shareCodeTitle;
+  final int? shareCodeNoteCount;
+  final DateTime createdAt;
+  const MockMessage({
+    required this.id,
+    required this.conversationId,
+    required this.senderId,
+    required this.senderName,
+    required this.type,
+    required this.bodyText,
+    this.verseAnchorJson,
+    this.shareCode,
+    this.shareCodeTitle,
+    this.shareCodeNoteCount,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['sender_id'] = Variable<String>(senderId);
+    map['sender_name'] = Variable<String>(senderName);
+    map['type'] = Variable<String>(type);
+    map['body_text'] = Variable<String>(bodyText);
+    if (!nullToAbsent || verseAnchorJson != null) {
+      map['verse_anchor_json'] = Variable<String>(verseAnchorJson);
+    }
+    if (!nullToAbsent || shareCode != null) {
+      map['share_code'] = Variable<String>(shareCode);
+    }
+    if (!nullToAbsent || shareCodeTitle != null) {
+      map['share_code_title'] = Variable<String>(shareCodeTitle);
+    }
+    if (!nullToAbsent || shareCodeNoteCount != null) {
+      map['share_code_note_count'] = Variable<int>(shareCodeNoteCount);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  MockMessagesCompanion toCompanion(bool nullToAbsent) {
+    return MockMessagesCompanion(
+      id: Value(id),
+      conversationId: Value(conversationId),
+      senderId: Value(senderId),
+      senderName: Value(senderName),
+      type: Value(type),
+      bodyText: Value(bodyText),
+      verseAnchorJson: verseAnchorJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verseAnchorJson),
+      shareCode: shareCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareCode),
+      shareCodeTitle: shareCodeTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareCodeTitle),
+      shareCodeNoteCount: shareCodeNoteCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareCodeNoteCount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory MockMessage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MockMessage(
+      id: serializer.fromJson<String>(json['id']),
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      senderId: serializer.fromJson<String>(json['senderId']),
+      senderName: serializer.fromJson<String>(json['senderName']),
+      type: serializer.fromJson<String>(json['type']),
+      bodyText: serializer.fromJson<String>(json['bodyText']),
+      verseAnchorJson: serializer.fromJson<String?>(json['verseAnchorJson']),
+      shareCode: serializer.fromJson<String?>(json['shareCode']),
+      shareCodeTitle: serializer.fromJson<String?>(json['shareCodeTitle']),
+      shareCodeNoteCount: serializer.fromJson<int?>(json['shareCodeNoteCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'conversationId': serializer.toJson<String>(conversationId),
+      'senderId': serializer.toJson<String>(senderId),
+      'senderName': serializer.toJson<String>(senderName),
+      'type': serializer.toJson<String>(type),
+      'bodyText': serializer.toJson<String>(bodyText),
+      'verseAnchorJson': serializer.toJson<String?>(verseAnchorJson),
+      'shareCode': serializer.toJson<String?>(shareCode),
+      'shareCodeTitle': serializer.toJson<String?>(shareCodeTitle),
+      'shareCodeNoteCount': serializer.toJson<int?>(shareCodeNoteCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  MockMessage copyWith({
+    String? id,
+    String? conversationId,
+    String? senderId,
+    String? senderName,
+    String? type,
+    String? bodyText,
+    Value<String?> verseAnchorJson = const Value.absent(),
+    Value<String?> shareCode = const Value.absent(),
+    Value<String?> shareCodeTitle = const Value.absent(),
+    Value<int?> shareCodeNoteCount = const Value.absent(),
+    DateTime? createdAt,
+  }) => MockMessage(
+    id: id ?? this.id,
+    conversationId: conversationId ?? this.conversationId,
+    senderId: senderId ?? this.senderId,
+    senderName: senderName ?? this.senderName,
+    type: type ?? this.type,
+    bodyText: bodyText ?? this.bodyText,
+    verseAnchorJson: verseAnchorJson.present
+        ? verseAnchorJson.value
+        : this.verseAnchorJson,
+    shareCode: shareCode.present ? shareCode.value : this.shareCode,
+    shareCodeTitle: shareCodeTitle.present
+        ? shareCodeTitle.value
+        : this.shareCodeTitle,
+    shareCodeNoteCount: shareCodeNoteCount.present
+        ? shareCodeNoteCount.value
+        : this.shareCodeNoteCount,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  MockMessage copyWithCompanion(MockMessagesCompanion data) {
+    return MockMessage(
+      id: data.id.present ? data.id.value : this.id,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      senderId: data.senderId.present ? data.senderId.value : this.senderId,
+      senderName: data.senderName.present
+          ? data.senderName.value
+          : this.senderName,
+      type: data.type.present ? data.type.value : this.type,
+      bodyText: data.bodyText.present ? data.bodyText.value : this.bodyText,
+      verseAnchorJson: data.verseAnchorJson.present
+          ? data.verseAnchorJson.value
+          : this.verseAnchorJson,
+      shareCode: data.shareCode.present ? data.shareCode.value : this.shareCode,
+      shareCodeTitle: data.shareCodeTitle.present
+          ? data.shareCodeTitle.value
+          : this.shareCodeTitle,
+      shareCodeNoteCount: data.shareCodeNoteCount.present
+          ? data.shareCodeNoteCount.value
+          : this.shareCodeNoteCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockMessage(')
+          ..write('id: $id, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('senderId: $senderId, ')
+          ..write('senderName: $senderName, ')
+          ..write('type: $type, ')
+          ..write('bodyText: $bodyText, ')
+          ..write('verseAnchorJson: $verseAnchorJson, ')
+          ..write('shareCode: $shareCode, ')
+          ..write('shareCodeTitle: $shareCodeTitle, ')
+          ..write('shareCodeNoteCount: $shareCodeNoteCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    conversationId,
+    senderId,
+    senderName,
+    type,
+    bodyText,
+    verseAnchorJson,
+    shareCode,
+    shareCodeTitle,
+    shareCodeNoteCount,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MockMessage &&
+          other.id == this.id &&
+          other.conversationId == this.conversationId &&
+          other.senderId == this.senderId &&
+          other.senderName == this.senderName &&
+          other.type == this.type &&
+          other.bodyText == this.bodyText &&
+          other.verseAnchorJson == this.verseAnchorJson &&
+          other.shareCode == this.shareCode &&
+          other.shareCodeTitle == this.shareCodeTitle &&
+          other.shareCodeNoteCount == this.shareCodeNoteCount &&
+          other.createdAt == this.createdAt);
+}
+
+class MockMessagesCompanion extends UpdateCompanion<MockMessage> {
+  final Value<String> id;
+  final Value<String> conversationId;
+  final Value<String> senderId;
+  final Value<String> senderName;
+  final Value<String> type;
+  final Value<String> bodyText;
+  final Value<String?> verseAnchorJson;
+  final Value<String?> shareCode;
+  final Value<String?> shareCodeTitle;
+  final Value<int?> shareCodeNoteCount;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const MockMessagesCompanion({
+    this.id = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.senderId = const Value.absent(),
+    this.senderName = const Value.absent(),
+    this.type = const Value.absent(),
+    this.bodyText = const Value.absent(),
+    this.verseAnchorJson = const Value.absent(),
+    this.shareCode = const Value.absent(),
+    this.shareCodeTitle = const Value.absent(),
+    this.shareCodeNoteCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MockMessagesCompanion.insert({
+    required String id,
+    required String conversationId,
+    required String senderId,
+    required String senderName,
+    required String type,
+    this.bodyText = const Value.absent(),
+    this.verseAnchorJson = const Value.absent(),
+    this.shareCode = const Value.absent(),
+    this.shareCodeTitle = const Value.absent(),
+    this.shareCodeNoteCount = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       conversationId = Value(conversationId),
+       senderId = Value(senderId),
+       senderName = Value(senderName),
+       type = Value(type),
+       createdAt = Value(createdAt);
+  static Insertable<MockMessage> custom({
+    Expression<String>? id,
+    Expression<String>? conversationId,
+    Expression<String>? senderId,
+    Expression<String>? senderName,
+    Expression<String>? type,
+    Expression<String>? bodyText,
+    Expression<String>? verseAnchorJson,
+    Expression<String>? shareCode,
+    Expression<String>? shareCodeTitle,
+    Expression<int>? shareCodeNoteCount,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (senderId != null) 'sender_id': senderId,
+      if (senderName != null) 'sender_name': senderName,
+      if (type != null) 'type': type,
+      if (bodyText != null) 'body_text': bodyText,
+      if (verseAnchorJson != null) 'verse_anchor_json': verseAnchorJson,
+      if (shareCode != null) 'share_code': shareCode,
+      if (shareCodeTitle != null) 'share_code_title': shareCodeTitle,
+      if (shareCodeNoteCount != null)
+        'share_code_note_count': shareCodeNoteCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MockMessagesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? conversationId,
+    Value<String>? senderId,
+    Value<String>? senderName,
+    Value<String>? type,
+    Value<String>? bodyText,
+    Value<String?>? verseAnchorJson,
+    Value<String?>? shareCode,
+    Value<String?>? shareCodeTitle,
+    Value<int?>? shareCodeNoteCount,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return MockMessagesCompanion(
+      id: id ?? this.id,
+      conversationId: conversationId ?? this.conversationId,
+      senderId: senderId ?? this.senderId,
+      senderName: senderName ?? this.senderName,
+      type: type ?? this.type,
+      bodyText: bodyText ?? this.bodyText,
+      verseAnchorJson: verseAnchorJson ?? this.verseAnchorJson,
+      shareCode: shareCode ?? this.shareCode,
+      shareCodeTitle: shareCodeTitle ?? this.shareCodeTitle,
+      shareCodeNoteCount: shareCodeNoteCount ?? this.shareCodeNoteCount,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (senderId.present) {
+      map['sender_id'] = Variable<String>(senderId.value);
+    }
+    if (senderName.present) {
+      map['sender_name'] = Variable<String>(senderName.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (bodyText.present) {
+      map['body_text'] = Variable<String>(bodyText.value);
+    }
+    if (verseAnchorJson.present) {
+      map['verse_anchor_json'] = Variable<String>(verseAnchorJson.value);
+    }
+    if (shareCode.present) {
+      map['share_code'] = Variable<String>(shareCode.value);
+    }
+    if (shareCodeTitle.present) {
+      map['share_code_title'] = Variable<String>(shareCodeTitle.value);
+    }
+    if (shareCodeNoteCount.present) {
+      map['share_code_note_count'] = Variable<int>(shareCodeNoteCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MockMessagesCompanion(')
+          ..write('id: $id, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('senderId: $senderId, ')
+          ..write('senderName: $senderName, ')
+          ..write('type: $type, ')
+          ..write('bodyText: $bodyText, ')
+          ..write('verseAnchorJson: $verseAnchorJson, ')
+          ..write('shareCode: $shareCode, ')
+          ..write('shareCodeTitle: $shareCodeTitle, ')
+          ..write('shareCodeNoteCount: $shareCodeNoteCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2947,6 +4941,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $MockProfilesTable mockProfiles = $MockProfilesTable(this);
+  late final $MockFriendshipsTable mockFriendships = $MockFriendshipsTable(
+    this,
+  );
+  late final $MockConversationsTable mockConversations =
+      $MockConversationsTable(this);
+  late final $MockMessagesTable mockMessages = $MockMessagesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2958,6 +4958,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mockCloudNotes,
     mockSharedPacks,
     mockProfiles,
+    mockFriendships,
+    mockConversations,
+    mockMessages,
   ];
 }
 
@@ -4479,6 +6482,976 @@ typedef $$MockProfilesTableProcessedTableManager =
       MockProfile,
       PrefetchHooks Function()
     >;
+typedef $$MockFriendshipsTableCreateCompanionBuilder =
+    MockFriendshipsCompanion Function({
+      required String pairId,
+      required String requesterId,
+      required String addresseeId,
+      required String status,
+      Value<String?> blockedBy,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MockFriendshipsTableUpdateCompanionBuilder =
+    MockFriendshipsCompanion Function({
+      Value<String> pairId,
+      Value<String> requesterId,
+      Value<String> addresseeId,
+      Value<String> status,
+      Value<String?> blockedBy,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MockFriendshipsTableFilterComposer
+    extends Composer<_$AppDatabase, $MockFriendshipsTable> {
+  $$MockFriendshipsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get pairId => $composableBuilder(
+    column: $table.pairId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requesterId => $composableBuilder(
+    column: $table.requesterId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get addresseeId => $composableBuilder(
+    column: $table.addresseeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get blockedBy => $composableBuilder(
+    column: $table.blockedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MockFriendshipsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MockFriendshipsTable> {
+  $$MockFriendshipsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get pairId => $composableBuilder(
+    column: $table.pairId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requesterId => $composableBuilder(
+    column: $table.requesterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get addresseeId => $composableBuilder(
+    column: $table.addresseeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get blockedBy => $composableBuilder(
+    column: $table.blockedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MockFriendshipsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MockFriendshipsTable> {
+  $$MockFriendshipsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get pairId =>
+      $composableBuilder(column: $table.pairId, builder: (column) => column);
+
+  GeneratedColumn<String> get requesterId => $composableBuilder(
+    column: $table.requesterId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get addresseeId => $composableBuilder(
+    column: $table.addresseeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get blockedBy =>
+      $composableBuilder(column: $table.blockedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MockFriendshipsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MockFriendshipsTable,
+          MockFriendship,
+          $$MockFriendshipsTableFilterComposer,
+          $$MockFriendshipsTableOrderingComposer,
+          $$MockFriendshipsTableAnnotationComposer,
+          $$MockFriendshipsTableCreateCompanionBuilder,
+          $$MockFriendshipsTableUpdateCompanionBuilder,
+          (
+            MockFriendship,
+            BaseReferences<
+              _$AppDatabase,
+              $MockFriendshipsTable,
+              MockFriendship
+            >,
+          ),
+          MockFriendship,
+          PrefetchHooks Function()
+        > {
+  $$MockFriendshipsTableTableManager(
+    _$AppDatabase db,
+    $MockFriendshipsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MockFriendshipsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MockFriendshipsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MockFriendshipsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> pairId = const Value.absent(),
+                Value<String> requesterId = const Value.absent(),
+                Value<String> addresseeId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> blockedBy = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MockFriendshipsCompanion(
+                pairId: pairId,
+                requesterId: requesterId,
+                addresseeId: addresseeId,
+                status: status,
+                blockedBy: blockedBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String pairId,
+                required String requesterId,
+                required String addresseeId,
+                required String status,
+                Value<String?> blockedBy = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MockFriendshipsCompanion.insert(
+                pairId: pairId,
+                requesterId: requesterId,
+                addresseeId: addresseeId,
+                status: status,
+                blockedBy: blockedBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MockFriendshipsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MockFriendshipsTable,
+      MockFriendship,
+      $$MockFriendshipsTableFilterComposer,
+      $$MockFriendshipsTableOrderingComposer,
+      $$MockFriendshipsTableAnnotationComposer,
+      $$MockFriendshipsTableCreateCompanionBuilder,
+      $$MockFriendshipsTableUpdateCompanionBuilder,
+      (
+        MockFriendship,
+        BaseReferences<_$AppDatabase, $MockFriendshipsTable, MockFriendship>,
+      ),
+      MockFriendship,
+      PrefetchHooks Function()
+    >;
+typedef $$MockConversationsTableCreateCompanionBuilder =
+    MockConversationsCompanion Function({
+      required String id,
+      required String type,
+      Value<String?> dmPairId,
+      Value<String> title,
+      required String createdBy,
+      required String memberIdsJson,
+      required String memberNamesJson,
+      Value<String> lastMessageText,
+      Value<String?> lastMessageSenderId,
+      Value<String> lastMessageType,
+      required DateTime lastMessageAt,
+      Value<String> lastReadAtJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MockConversationsTableUpdateCompanionBuilder =
+    MockConversationsCompanion Function({
+      Value<String> id,
+      Value<String> type,
+      Value<String?> dmPairId,
+      Value<String> title,
+      Value<String> createdBy,
+      Value<String> memberIdsJson,
+      Value<String> memberNamesJson,
+      Value<String> lastMessageText,
+      Value<String?> lastMessageSenderId,
+      Value<String> lastMessageType,
+      Value<DateTime> lastMessageAt,
+      Value<String> lastReadAtJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MockConversationsTableFilterComposer
+    extends Composer<_$AppDatabase, $MockConversationsTable> {
+  $$MockConversationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dmPairId => $composableBuilder(
+    column: $table.dmPairId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberNamesJson => $composableBuilder(
+    column: $table.memberNamesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMessageText => $composableBuilder(
+    column: $table.lastMessageText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMessageSenderId => $composableBuilder(
+    column: $table.lastMessageSenderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMessageType => $composableBuilder(
+    column: $table.lastMessageType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastMessageAt => $composableBuilder(
+    column: $table.lastMessageAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastReadAtJson => $composableBuilder(
+    column: $table.lastReadAtJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MockConversationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MockConversationsTable> {
+  $$MockConversationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dmPairId => $composableBuilder(
+    column: $table.dmPairId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberNamesJson => $composableBuilder(
+    column: $table.memberNamesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastMessageText => $composableBuilder(
+    column: $table.lastMessageText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastMessageSenderId => $composableBuilder(
+    column: $table.lastMessageSenderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastMessageType => $composableBuilder(
+    column: $table.lastMessageType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastMessageAt => $composableBuilder(
+    column: $table.lastMessageAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastReadAtJson => $composableBuilder(
+    column: $table.lastReadAtJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MockConversationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MockConversationsTable> {
+  $$MockConversationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get dmPairId =>
+      $composableBuilder(column: $table.dmPairId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get memberIdsJson => $composableBuilder(
+    column: $table.memberIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get memberNamesJson => $composableBuilder(
+    column: $table.memberNamesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastMessageText => $composableBuilder(
+    column: $table.lastMessageText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastMessageSenderId => $composableBuilder(
+    column: $table.lastMessageSenderId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastMessageType => $composableBuilder(
+    column: $table.lastMessageType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastMessageAt => $composableBuilder(
+    column: $table.lastMessageAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastReadAtJson => $composableBuilder(
+    column: $table.lastReadAtJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MockConversationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MockConversationsTable,
+          MockConversation,
+          $$MockConversationsTableFilterComposer,
+          $$MockConversationsTableOrderingComposer,
+          $$MockConversationsTableAnnotationComposer,
+          $$MockConversationsTableCreateCompanionBuilder,
+          $$MockConversationsTableUpdateCompanionBuilder,
+          (
+            MockConversation,
+            BaseReferences<
+              _$AppDatabase,
+              $MockConversationsTable,
+              MockConversation
+            >,
+          ),
+          MockConversation,
+          PrefetchHooks Function()
+        > {
+  $$MockConversationsTableTableManager(
+    _$AppDatabase db,
+    $MockConversationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MockConversationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MockConversationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MockConversationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String?> dmPairId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<String> memberIdsJson = const Value.absent(),
+                Value<String> memberNamesJson = const Value.absent(),
+                Value<String> lastMessageText = const Value.absent(),
+                Value<String?> lastMessageSenderId = const Value.absent(),
+                Value<String> lastMessageType = const Value.absent(),
+                Value<DateTime> lastMessageAt = const Value.absent(),
+                Value<String> lastReadAtJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MockConversationsCompanion(
+                id: id,
+                type: type,
+                dmPairId: dmPairId,
+                title: title,
+                createdBy: createdBy,
+                memberIdsJson: memberIdsJson,
+                memberNamesJson: memberNamesJson,
+                lastMessageText: lastMessageText,
+                lastMessageSenderId: lastMessageSenderId,
+                lastMessageType: lastMessageType,
+                lastMessageAt: lastMessageAt,
+                lastReadAtJson: lastReadAtJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String type,
+                Value<String?> dmPairId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                required String createdBy,
+                required String memberIdsJson,
+                required String memberNamesJson,
+                Value<String> lastMessageText = const Value.absent(),
+                Value<String?> lastMessageSenderId = const Value.absent(),
+                Value<String> lastMessageType = const Value.absent(),
+                required DateTime lastMessageAt,
+                Value<String> lastReadAtJson = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MockConversationsCompanion.insert(
+                id: id,
+                type: type,
+                dmPairId: dmPairId,
+                title: title,
+                createdBy: createdBy,
+                memberIdsJson: memberIdsJson,
+                memberNamesJson: memberNamesJson,
+                lastMessageText: lastMessageText,
+                lastMessageSenderId: lastMessageSenderId,
+                lastMessageType: lastMessageType,
+                lastMessageAt: lastMessageAt,
+                lastReadAtJson: lastReadAtJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MockConversationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MockConversationsTable,
+      MockConversation,
+      $$MockConversationsTableFilterComposer,
+      $$MockConversationsTableOrderingComposer,
+      $$MockConversationsTableAnnotationComposer,
+      $$MockConversationsTableCreateCompanionBuilder,
+      $$MockConversationsTableUpdateCompanionBuilder,
+      (
+        MockConversation,
+        BaseReferences<
+          _$AppDatabase,
+          $MockConversationsTable,
+          MockConversation
+        >,
+      ),
+      MockConversation,
+      PrefetchHooks Function()
+    >;
+typedef $$MockMessagesTableCreateCompanionBuilder =
+    MockMessagesCompanion Function({
+      required String id,
+      required String conversationId,
+      required String senderId,
+      required String senderName,
+      required String type,
+      Value<String> bodyText,
+      Value<String?> verseAnchorJson,
+      Value<String?> shareCode,
+      Value<String?> shareCodeTitle,
+      Value<int?> shareCodeNoteCount,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$MockMessagesTableUpdateCompanionBuilder =
+    MockMessagesCompanion Function({
+      Value<String> id,
+      Value<String> conversationId,
+      Value<String> senderId,
+      Value<String> senderName,
+      Value<String> type,
+      Value<String> bodyText,
+      Value<String?> verseAnchorJson,
+      Value<String?> shareCode,
+      Value<String?> shareCodeTitle,
+      Value<int?> shareCodeNoteCount,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$MockMessagesTableFilterComposer
+    extends Composer<_$AppDatabase, $MockMessagesTable> {
+  $$MockMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get senderId => $composableBuilder(
+    column: $table.senderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get senderName => $composableBuilder(
+    column: $table.senderName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyText => $composableBuilder(
+    column: $table.bodyText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verseAnchorJson => $composableBuilder(
+    column: $table.verseAnchorJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareCode => $composableBuilder(
+    column: $table.shareCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareCodeTitle => $composableBuilder(
+    column: $table.shareCodeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get shareCodeNoteCount => $composableBuilder(
+    column: $table.shareCodeNoteCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MockMessagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MockMessagesTable> {
+  $$MockMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get senderId => $composableBuilder(
+    column: $table.senderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get senderName => $composableBuilder(
+    column: $table.senderName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyText => $composableBuilder(
+    column: $table.bodyText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get verseAnchorJson => $composableBuilder(
+    column: $table.verseAnchorJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareCode => $composableBuilder(
+    column: $table.shareCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareCodeTitle => $composableBuilder(
+    column: $table.shareCodeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get shareCodeNoteCount => $composableBuilder(
+    column: $table.shareCodeNoteCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MockMessagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MockMessagesTable> {
+  $$MockMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get senderId =>
+      $composableBuilder(column: $table.senderId, builder: (column) => column);
+
+  GeneratedColumn<String> get senderName => $composableBuilder(
+    column: $table.senderName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get bodyText =>
+      $composableBuilder(column: $table.bodyText, builder: (column) => column);
+
+  GeneratedColumn<String> get verseAnchorJson => $composableBuilder(
+    column: $table.verseAnchorJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shareCode =>
+      $composableBuilder(column: $table.shareCode, builder: (column) => column);
+
+  GeneratedColumn<String> get shareCodeTitle => $composableBuilder(
+    column: $table.shareCodeTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get shareCodeNoteCount => $composableBuilder(
+    column: $table.shareCodeNoteCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$MockMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MockMessagesTable,
+          MockMessage,
+          $$MockMessagesTableFilterComposer,
+          $$MockMessagesTableOrderingComposer,
+          $$MockMessagesTableAnnotationComposer,
+          $$MockMessagesTableCreateCompanionBuilder,
+          $$MockMessagesTableUpdateCompanionBuilder,
+          (
+            MockMessage,
+            BaseReferences<_$AppDatabase, $MockMessagesTable, MockMessage>,
+          ),
+          MockMessage,
+          PrefetchHooks Function()
+        > {
+  $$MockMessagesTableTableManager(_$AppDatabase db, $MockMessagesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MockMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MockMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MockMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> conversationId = const Value.absent(),
+                Value<String> senderId = const Value.absent(),
+                Value<String> senderName = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> bodyText = const Value.absent(),
+                Value<String?> verseAnchorJson = const Value.absent(),
+                Value<String?> shareCode = const Value.absent(),
+                Value<String?> shareCodeTitle = const Value.absent(),
+                Value<int?> shareCodeNoteCount = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MockMessagesCompanion(
+                id: id,
+                conversationId: conversationId,
+                senderId: senderId,
+                senderName: senderName,
+                type: type,
+                bodyText: bodyText,
+                verseAnchorJson: verseAnchorJson,
+                shareCode: shareCode,
+                shareCodeTitle: shareCodeTitle,
+                shareCodeNoteCount: shareCodeNoteCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String conversationId,
+                required String senderId,
+                required String senderName,
+                required String type,
+                Value<String> bodyText = const Value.absent(),
+                Value<String?> verseAnchorJson = const Value.absent(),
+                Value<String?> shareCode = const Value.absent(),
+                Value<String?> shareCodeTitle = const Value.absent(),
+                Value<int?> shareCodeNoteCount = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MockMessagesCompanion.insert(
+                id: id,
+                conversationId: conversationId,
+                senderId: senderId,
+                senderName: senderName,
+                type: type,
+                bodyText: bodyText,
+                verseAnchorJson: verseAnchorJson,
+                shareCode: shareCode,
+                shareCodeTitle: shareCodeTitle,
+                shareCodeNoteCount: shareCodeNoteCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MockMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MockMessagesTable,
+      MockMessage,
+      $$MockMessagesTableFilterComposer,
+      $$MockMessagesTableOrderingComposer,
+      $$MockMessagesTableAnnotationComposer,
+      $$MockMessagesTableCreateCompanionBuilder,
+      $$MockMessagesTableUpdateCompanionBuilder,
+      (
+        MockMessage,
+        BaseReferences<_$AppDatabase, $MockMessagesTable, MockMessage>,
+      ),
+      MockMessage,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4495,4 +7468,10 @@ class $AppDatabaseManager {
       $$MockSharedPacksTableTableManager(_db, _db.mockSharedPacks);
   $$MockProfilesTableTableManager get mockProfiles =>
       $$MockProfilesTableTableManager(_db, _db.mockProfiles);
+  $$MockFriendshipsTableTableManager get mockFriendships =>
+      $$MockFriendshipsTableTableManager(_db, _db.mockFriendships);
+  $$MockConversationsTableTableManager get mockConversations =>
+      $$MockConversationsTableTableManager(_db, _db.mockConversations);
+  $$MockMessagesTableTableManager get mockMessages =>
+      $$MockMessagesTableTableManager(_db, _db.mockMessages);
 }

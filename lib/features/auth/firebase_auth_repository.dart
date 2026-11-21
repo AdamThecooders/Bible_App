@@ -84,9 +84,10 @@ class FirebaseAuthRepository implements AuthRepository {
       final user = cred.user;
       if (user != null) {
         await user.updateDisplayName(cleanName);
-        if (!user.emailVerified) {
-          await user.sendEmailVerification();
-        }
+        await user.reload();
+        final refreshed = _auth.currentUser ?? user;
+        _currentSession = _mapUser(refreshed, fallbackDisplayName: cleanName);
+        _controller.add(_currentSession);
       }
     } on fb.FirebaseAuthException catch (e) {
       throw AuthException(_friendlyAuthError(e));
@@ -143,22 +144,13 @@ class FirebaseAuthRepository implements AuthRepository {
         email: cleanEmail,
         password: password,
       );
-      var user = cred.user;
+      final user = cred.user;
       if (user == null) {
         throw const AuthException('Sign-in succeeded without a user session.');
       }
-      if (!user.emailVerified) {
-        await user.reload();
-        user = _auth.currentUser;
-        if (user == null || !user.emailVerified) {
-          throw EmailVerificationRequiredException(
-            email: user?.email ?? cleanEmail,
-          );
-        }
-      }
       final session = _mapUser(user);
       if (session == null) {
-        throw const AuthException('Unable to open verified user session.');
+        throw const AuthException('Unable to open user session.');
       }
       _currentSession = session;
       _controller.add(session);
@@ -252,12 +244,15 @@ class FirebaseAuthRepository implements AuthRepository {
     _controller.close();
   }
 
-  AuthSession? _mapUser(fb.User? user) {
-    if (user == null || !user.emailVerified) return null;
+  AuthSession? _mapUser(fb.User? user, {String? fallbackDisplayName}) {
+    if (user == null) return null;
     final rawName = user.displayName?.trim();
+    final fallback = fallbackDisplayName?.trim();
     final name = (rawName != null && rawName.isNotEmpty)
         ? rawName
-        : (user.email?.split('@').first ?? 'Reader');
+        : ((fallback != null && fallback.isNotEmpty)
+            ? fallback
+            : (user.email?.split('@').first ?? 'Reader'));
     return AuthSession(
       userId: user.uid,
       displayName: name,
