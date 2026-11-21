@@ -1,0 +1,541 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
+
+import '../verse_link/verse_anchor.dart';
+
+part 'app_database.g.dart';
+
+class Notes extends Table {
+  TextColumn get id => text()();
+  TextColumn get ownerId => text().nullable()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get category => text().withDefault(const Constant('General'))();
+  BoolColumn get isImported => boolean().withDefault(const Constant(false))();
+  TextColumn get sourceCode => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+  TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class NoteVerseAnchors extends Table {
+  TextColumn get id => text()();
+  TextColumn get noteId =>
+      text().references(Notes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get bookId => integer()();
+  TextColumn get bookName => text()();
+  IntColumn get chapter => integer()();
+  IntColumn get verseStart => integer()();
+  IntColumn get verseEnd => integer().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class PendingSyncQueue extends Table {
+  TextColumn get id => text()();
+  TextColumn get entityType => text()();
+  TextColumn get entityId => text()();
+  TextColumn get operation => text()(); // 'upsert' | 'delete'
+  DateTimeColumn get queuedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Persistent mock cloud notes table used ONLY when `AppConfig.isMockBackend` is true.
+class MockCloudNotes extends Table {
+  TextColumn get id => text()();
+  TextColumn get ownerId => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get category => text()();
+  TextColumn get anchorsJson => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Persistent mock shared note packs table used ONLY in mock mode.
+class MockSharedPacks extends Table {
+  TextColumn get code => text()();
+  TextColumn get ownerId => text()();
+  TextColumn get title => text()();
+  BoolColumn get isPublic => boolean().withDefault(const Constant(false))();
+  TextColumn get payloadJson => text()();
+  IntColumn get noteCount => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {code};
+}
+
+/// Persistent mock user profiles table used ONLY in mock mode.
+class MockProfiles extends Table {
+  TextColumn get userId => text()();
+  TextColumn get displayName => text()();
+  TextColumn get bio => text().withDefault(const Constant(''))();
+  TextColumn get email => text().nullable()();
+  TextColumn get phone => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId};
+}
+
+class NoteWithAnchors {
+  const NoteWithAnchors({
+    required this.note,
+    required this.anchors,
+  });
+
+  final Note note;
+  final List<VerseAnchor> anchors;
+}
+
+class SharedNoteDraft {
+  const SharedNoteDraft({
+    required this.title,
+    required this.body,
+    required this.category,
+    required this.anchors,
+  });
+
+  final String title;
+  final String body;
+  final String category;
+  final List<VerseAnchor> anchors;
+}
+
+@DriftDatabase(
+  tables: [
+    Notes,
+    NoteVerseAnchors,
+    PendingSyncQueue,
+    MockCloudNotes,
+    MockSharedPacks,
+    MockProfiles,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  factory AppDatabase.openLocal() {
+    return AppDatabase(
+      LazyDatabase(() async {
+        final dir = await getApplicationSupportDirectory();
+        final file = File(p.join(dir.path, 'app_data.db'));
+        return NativeDatabase.createInBackground(file);
+      }),
+    );
+  }
+
+  factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
+
+  static const _uuid = Uuid();
+
+  @override
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(mockCloudNotes);
+            await m.createTable(mockSharedPacks);
+            await m.createTable(mockProfiles);
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON;');
+        },
+      );
+
+  Stream<List<NoteWithAnchors>> watchActiveNotes({
+    String? category,
+    String? searchQuery,
+    bool onlyImported = false,
+  }) {
+    final query = select(notes)
+      ..where((n) => n.isDeleted.equals(false))
+      ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]);
+
+    if (onlyImported) {
+      query.where((n) => n.isImported.equals(true));
+    } else if (category != null && category != 'All') {
+      query.where((n) => n.category.equals(category));
+    }
+
+    return query.watch().asyncMap((noteRows) async {
+      final grouped = await _loadAnchorsForNotes(
+        noteRows.map((n) => n.id).toList(growable: false),
+      );
+      final q = searchQuery?.trim().toLowerCase() ?? '';
+      final results = <NoteWithAnchors>[];
+      for (final n in noteRows) {
+        final anchors = grouped[n.id] ?? const <VerseAnchor>[];
+        if (q.isNotEmpty) {
+          final matchesTitle = n.title.toLowerCase().contains(q);
+          final matchesBody = n.body.toLowerCase().contains(q);
+          final matchesAnchor =
+              anchors.any((a) => a.displayLabel.toLowerCase().contains(q));
+          if (!matchesTitle && !matchesBody && !matchesAnchor) continue;
+        }
+        results.add(NoteWithAnchors(note: n, anchors: anchors));
+      }
+      return results;
+    });
+  }
+
+  Future<List<NoteWithAnchors>> getAllActiveNotes() async {
+    final noteRows = await (select(notes)
+          ..where((n) => n.isDeleted.equals(false))
+          ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
+        .get();
+    final grouped = await _loadAnchorsForNotes(
+      noteRows.map((n) => n.id).toList(growable: false),
+    );
+    return noteRows
+        .map(
+          (n) => NoteWithAnchors(
+            note: n,
+            anchors: grouped[n.id] ?? const <VerseAnchor>[],
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<NoteWithAnchors?> getNoteById(String noteId) async {
+    final note = await (select(notes)..where((n) => n.id.equals(noteId)))
+        .getSingleOrNull();
+    if (note == null || note.isDeleted) return null;
+
+    final grouped = await _loadAnchorsForNotes([noteId]);
+    return NoteWithAnchors(
+      note: note,
+      anchors: grouped[noteId] ?? const <VerseAnchor>[],
+    );
+  }
+
+  /// Returns notes by ID **including soft-deleted rows** so sync can push deletions.
+  Future<List<NoteWithAnchors>> getNotesWithAnchorsByIds(
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return const [];
+    final noteRows =
+        await (select(notes)..where((n) => n.id.isIn(ids))).get();
+    final grouped = await _loadAnchorsForNotes(
+      noteRows.map((n) => n.id).toList(growable: false),
+    );
+    return noteRows
+        .map(
+          (n) => NoteWithAnchors(
+            note: n,
+            anchors: grouped[n.id] ?? const <VerseAnchor>[],
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Creates or updates a local note with client-generated UUID v4 & UTC timestamps.
+  Future<String> upsertNote({
+    String? id,
+    String? ownerId,
+    required String title,
+    required String body,
+    required String category,
+    required List<VerseAnchor> anchors,
+  }) async {
+    final noteId = id ?? _uuid.v4();
+    final nowUtc = DateTime.now().toUtc();
+
+    await transaction(() async {
+      final existing = await (select(notes)..where((n) => n.id.equals(noteId)))
+          .getSingleOrNull();
+
+      if (existing == null) {
+        await into(notes).insert(
+          NotesCompanion.insert(
+            id: noteId,
+            ownerId: Value(ownerId),
+            title: title.trim(),
+            body: body.trim(),
+            category: Value(category),
+            createdAt: nowUtc,
+            updatedAt: nowUtc,
+            syncStatus: const Value('pending'),
+          ),
+        );
+      } else {
+        await (update(notes)..where((n) => n.id.equals(noteId))).write(
+          NotesCompanion(
+            ownerId: Value(ownerId ?? existing.ownerId),
+            title: Value(title.trim()),
+            body: Value(body.trim()),
+            category: Value(category),
+            updatedAt: Value(nowUtc),
+            syncStatus: const Value('pending'),
+          ),
+        );
+      }
+
+      await _replaceAnchors(noteId: noteId, anchors: anchors);
+      await _enqueueSync(noteId: noteId, operation: 'upsert', nowUtc: nowUtc);
+    });
+
+    return noteId;
+  }
+
+  /// Soft-deletes a note so offline deletions never collide during cloud sync.
+  Future<void> softDeleteNote(String noteId) async {
+    final nowUtc = DateTime.now().toUtc();
+    await transaction(() async {
+      await (update(notes)..where((n) => n.id.equals(noteId))).write(
+        NotesCompanion(
+          isDeleted: const Value(true),
+          updatedAt: Value(nowUtc),
+          syncStatus: const Value('pending'),
+        ),
+      );
+      await _enqueueSync(noteId: noteId, operation: 'delete', nowUtc: nowUtc);
+    });
+  }
+
+  /// Migrates offline guest notes to an authenticated user (Module 5 post-login hook).
+  Future<int> migrateGuestNotesToUser(String userId) async {
+    return transaction(() async {
+      final guestRows =
+          await (select(notes)..where((n) => n.ownerId.isNull())).get();
+      if (guestRows.isEmpty) return 0;
+
+      final count = await (update(notes)..where((n) => n.ownerId.isNull()))
+          .write(
+        NotesCompanion(
+          ownerId: Value(userId),
+          syncStatus: const Value('pending'),
+        ),
+      );
+
+      final nowUtc = DateTime.now().toUtc();
+      for (final row in guestRows) {
+        await _enqueueSync(
+          noteId: row.id,
+          operation: row.isDeleted ? 'delete' : 'upsert',
+          nowUtc: nowUtc,
+        );
+      }
+      return count;
+    });
+  }
+
+  Future<void> markNotesSynced(List<String> noteIds) async {
+    if (noteIds.isEmpty) return;
+    await transaction(() async {
+      await (update(notes)..where((n) => n.id.isIn(noteIds))).write(
+        const NotesCompanion(syncStatus: Value('synced')),
+      );
+      await (delete(pendingSyncQueue)
+            ..where((q) => q.entityId.isIn(noteIds)))
+          .go();
+    });
+  }
+
+  /// Merges a remote note into local SQLite using Last-Write-Wins on UTC `updatedAt`.
+  Future<void> upsertNoteFromRemote({
+    required String id,
+    required String ownerId,
+    required String title,
+    required String body,
+    required String category,
+    required DateTime updatedAt,
+    required bool isDeleted,
+    required List<VerseAnchor> anchors,
+    bool isImported = false,
+    String? sourceCode,
+  }) async {
+    await transaction(() async {
+      final existing = await (select(notes)..where((n) => n.id.equals(id)))
+          .getSingleOrNull();
+      final remoteUtc = updatedAt.toUtc();
+      if (existing != null && existing.updatedAt.toUtc().isAfter(remoteUtc)) {
+        return;
+      }
+
+      if (existing == null) {
+        await into(notes).insert(
+          NotesCompanion.insert(
+            id: id,
+            ownerId: Value(ownerId),
+            title: title,
+            body: body,
+            category: Value(category),
+            isImported: Value(isImported),
+            sourceCode: Value(sourceCode),
+            createdAt: remoteUtc,
+            updatedAt: remoteUtc,
+            isDeleted: Value(isDeleted),
+            syncStatus: const Value('synced'),
+          ),
+        );
+      } else {
+        await (update(notes)..where((n) => n.id.equals(id))).write(
+          NotesCompanion(
+            ownerId: Value(ownerId),
+            title: Value(title),
+            body: Value(body),
+            category: Value(category),
+            isImported: Value(isImported),
+            sourceCode: Value(sourceCode),
+            updatedAt: Value(remoteUtc),
+            isDeleted: Value(isDeleted),
+            syncStatus: const Value('synced'),
+          ),
+        );
+      }
+
+      await _replaceAnchors(noteId: id, anchors: anchors);
+    });
+  }
+
+  /// Saves imported pack notes locally as independent copies with all anchors intact (Rule 4).
+  Future<int> importSharedPackNotes({
+    required String sourceCode,
+    required String? ownerId,
+    required List<SharedNoteDraft> items,
+  }) async {
+    if (items.isEmpty) return 0;
+    final nowUtc = DateTime.now().toUtc();
+
+    await transaction(() async {
+      for (final item in items) {
+        final noteId = _uuid.v4();
+        await into(notes).insert(
+          NotesCompanion.insert(
+            id: noteId,
+            ownerId: Value(ownerId),
+            title: item.title,
+            body: item.body,
+            category: Value(item.category),
+            isImported: const Value(true),
+            sourceCode: Value(sourceCode),
+            createdAt: nowUtc,
+            updatedAt: nowUtc,
+            syncStatus: Value(ownerId == null ? 'local' : 'pending'),
+          ),
+        );
+        await _replaceAnchors(
+          noteId: noteId,
+          anchors: item.anchors,
+          forceNewIds: true,
+        );
+        if (ownerId != null) {
+          await _enqueueSync(
+            noteId: noteId,
+            operation: 'upsert',
+            nowUtc: nowUtc,
+          );
+        }
+      }
+    });
+
+    return items.length;
+  }
+
+  Future<int> clearSyncedNotesForUser(String userId) {
+    return (delete(notes)
+          ..where((n) => n.ownerId.equals(userId) & n.syncStatus.equals('synced')))
+        .go();
+  }
+
+  Stream<int> watchPendingSyncCount() {
+    return select(pendingSyncQueue).watch().map((rows) => rows.length);
+  }
+
+  Future<List<PendingSyncQueueData>> getPendingQueue() =>
+      (select(pendingSyncQueue)
+            ..orderBy([(q) => OrderingTerm.asc(q.queuedAt)]))
+          .get();
+
+  Future<Map<String, List<VerseAnchor>>> _loadAnchorsForNotes(
+    List<String> noteIds,
+  ) async {
+    if (noteIds.isEmpty) return const {};
+    final anchorRows = await (select(noteVerseAnchors)
+          ..where((a) => a.noteId.isIn(noteIds))
+          ..orderBy([(a) => OrderingTerm.asc(a.sortOrder)]))
+        .get();
+
+    final grouped = <String, List<VerseAnchor>>{};
+    for (final row in anchorRows) {
+      grouped.putIfAbsent(row.noteId, () => []).add(
+            VerseAnchor(
+              id: row.id,
+              bookId: row.bookId,
+              bookName: row.bookName,
+              chapter: row.chapter,
+              verseStart: row.verseStart,
+              verseEnd: row.verseEnd,
+            ),
+          );
+    }
+    return grouped;
+  }
+
+  Future<void> _replaceAnchors({
+    required String noteId,
+    required List<VerseAnchor> anchors,
+    bool forceNewIds = false,
+  }) async {
+    await (delete(noteVerseAnchors)..where((a) => a.noteId.equals(noteId)))
+        .go();
+    for (var i = 0; i < anchors.length; i++) {
+      final anchor = anchors[i];
+      await into(noteVerseAnchors).insert(
+        NoteVerseAnchorsCompanion.insert(
+          id: forceNewIds ? _uuid.v4() : (anchor.id ?? _uuid.v4()),
+          noteId: noteId,
+          bookId: anchor.bookId,
+          bookName: anchor.bookName,
+          chapter: anchor.chapter,
+          verseStart: anchor.verseStart,
+          verseEnd: Value(anchor.verseEnd),
+          sortOrder: Value(i),
+        ),
+      );
+    }
+  }
+
+  Future<void> _enqueueSync({
+    required String noteId,
+    required String operation,
+    required DateTime nowUtc,
+  }) async {
+    await (delete(pendingSyncQueue)
+          ..where((q) => q.entityId.equals(noteId)))
+        .go();
+    await into(pendingSyncQueue).insert(
+      PendingSyncQueueCompanion.insert(
+        id: _uuid.v4(),
+        entityType: 'note',
+        entityId: noteId,
+        operation: operation,
+        queuedAt: nowUtc,
+      ),
+    );
+  }
+}

@@ -1,0 +1,323 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following Firestore collections
+// for the KJV Bible App (Standard Edition, Rules v2):
+//
+// 1. Collection: users
+//    Document ID: {uid} (must equal authenticated Firebase Auth UID)
+//    Access: Owner-only read/create/update (NO blanket-authenticated read,
+//            because this document contains PII: email and phone). Delete denied.
+//    Fields:
+//      - displayName: string (required, 1..80 chars after trim)
+//      - bio: string (required, 0..300 chars)
+//      - email: string | null (optional/nullable, if string <= 254 chars)
+//      - phone: string | null (optional/nullable, if string <= 32 chars)
+//      - createdAt: timestamp (required, immutable after create)
+//      - updatedAt: timestamp (required)
+//
+// 2. Collection: public_profiles
+//    Document ID: {uid} (must equal authenticated Firebase Auth UID)
+//    Access: Readable by any authenticated user for Module 8 (Friends discovery
+//            and profile view). Strictly contains NO PII (no email/phone).
+//            Create/update restricted to owner; delete denied.
+//    Fields:
+//      - uid: string (required, must equal {uid}, immutable)
+//      - displayName: string (required, 1..80 chars after trim)
+//      - bio: string (required, 0..300 chars)
+//      - createdAt: timestamp (required, immutable after create)
+//      - updatedAt: timestamp (required)
+//
+// 3. Subcollection: users/{uid}/notes
+//    Document ID: {noteId} (client-generated UUID v4 string, 1..128 chars)
+//    Access: Strictly owner-only read, create, update, and delete.
+//            Does not require parent users/{uid} document to pre-exist so
+//            first-login guest note sync never races profile creation.
+//    Fields:
+//      - id: string (required, must equal {noteId}, immutable)
+//      - ownerId: string (required, must equal {uid}, immutable)
+//      - title: string (required, 0..200 chars)
+//      - body: string (required, 0..20000 chars)
+//      - category: string (required, 1..40 chars)
+//      - anchors: list (required, 0..50 VerseAnchor maps)
+//      - updatedAt: timestamp (required)
+//      - isDeleted: bool (required)
+//
+// 4. Collection: shared_note_packs
+//    Document ID: {code} (share code string, 4..32 chars, e.g., KJV-7X92-AB)
+//    Access (Rule 5 Public/Private Privacy):
+//      - get: Any authenticated user knowing the exact {code} can fetch/preview.
+//      - list: Only packs where ownerId == auth.uid OR isPublic == true.
+//              Private packs of other users are strictly un-listable.
+//      - create: Authenticated owner only (ownerId == auth.uid).
+//      - update: Authenticated owner only; ownerId, code, createdAt, notes,
+//                and noteCount are immutable (only title, isPublic, updatedAt
+//                may change).
+//      - delete: Authenticated owner only.
+//    Fields:
+//      - code: string (required, must equal {code}, 4..32 chars, immutable)
+//      - ownerId: string (required, must equal auth.uid, immutable)
+//      - title: string (required, 1..120 chars after trim)
+//      - isPublic: bool (required)
+//      - noteCount: int (required, 1..100, must equal notes.size(), immutable)
+//      - notes: list (required, 1..100 SharedNoteItem maps, immutable)
+//      - createdAt: timestamp (required, immutable)
+//      - updatedAt: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from a signed-in Firebase Auth user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user matches the target userId path parameter.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if a document's ownerId matches the authenticated user.
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Verify ownerId on create matches the authenticated user.
+    function uidUnchanged() {
+      return !('ownerId' in request.resource.data) ||
+        request.resource.data.ownerId == request.auth.uid;
+    }
+
+    // Verify ownerId is not modified on update.
+    function uidNotModified() {
+      return !('ownerId' in request.resource.data) ||
+        request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    // Validate that all required top-level fields exist in the incoming document.
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the incoming document contains only allowlisted fields.
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that specified fields did not change on update.
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds.
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // Validate non-empty trimmed string within length bounds.
+    function validNonEmptyTrimmedString(value, minLen, maxLen) {
+      return validStringLength(value, minLen, maxLen) &&
+        value.trim().size() >= 1;
+    }
+
+    // Validate email format.
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate optional/nullable email string (<= 254 chars).
+    function isValidNullableEmail(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() <= 254 &&
+         (data[field].size() == 0 || isValidEmail(data[field])));
+    }
+
+    // Validate optional/nullable string field (e.g., phone <= 32 chars).
+    function isValidNullableString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate structured VerseAnchor map ({id?, bookId, bookName, chapter, verseStart, verseEnd?}).
+    function isValidVerseAnchor(anchor) {
+      return anchor is map &&
+        anchor.keys().hasOnly(['id', 'bookId', 'bookName', 'chapter', 'verseStart', 'verseEnd']) &&
+        anchor.keys().hasAll(['bookId', 'bookName', 'chapter', 'verseStart']) &&
+        (!('id' in anchor) || anchor.id == null || validStringLength(anchor.id, 1, 128)) &&
+        anchor.bookId is int && anchor.bookId >= 1 && anchor.bookId <= 66 &&
+        validNonEmptyTrimmedString(anchor.bookName, 1, 40) &&
+        anchor.chapter is int && anchor.chapter >= 1 && anchor.chapter <= 150 &&
+        anchor.verseStart is int && anchor.verseStart >= 0 && anchor.verseStart <= 176 &&
+        (!('verseEnd' in anchor) ||
+         anchor.verseEnd == null ||
+         (anchor.verseEnd is int &&
+          anchor.verseEnd >= anchor.verseStart &&
+          anchor.verseEnd <= 176));
+    }
+
+    // Validate SharedNoteItem map inside shared_note_packs.notes.
+    function isValidSharedNoteItem(item) {
+      return item is map &&
+        item.keys().hasOnly(['title', 'body', 'category', 'anchors']) &&
+        ('title' in item) &&
+        validStringLength(item.title, 0, 200) &&
+        (!('body' in item) || validStringLength(item.body, 0, 20000)) &&
+        (!('category' in item) || validNonEmptyTrimmedString(item.category, 1, 40)) &&
+        (!('anchors' in item) ||
+         (item.anchors is list &&
+          item.anchors.size() <= 50 &&
+          (item.anchors.size() == 0 || isValidVerseAnchor(item.anchors[0]))));
+    }
+
+    // ===============================================================
+    // Domain Validators (MUST be called in both create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['displayName', 'bio', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['displayName', 'bio', 'createdAt', 'updatedAt']) &&
+        validNonEmptyTrimmedString(data.displayName, 1, 80) &&
+        validStringLength(data.bio, 0, 300) &&
+        isValidNullableEmail(data, 'email') &&
+        isValidNullableString(data, 'phone', 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, uid) {
+      return hasOnlyAllowedFields(['uid', 'displayName', 'bio', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['uid', 'displayName', 'bio', 'createdAt', 'updatedAt']) &&
+        validStringLength(data.uid, 1, 128) &&
+        data.uid == uid &&
+        validNonEmptyTrimmedString(data.displayName, 1, 80) &&
+        validStringLength(data.bio, 0, 300) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data, uid, noteId) {
+      return hasOnlyAllowedFields(['id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted']) &&
+        hasRequiredFields(['id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted']) &&
+        validStringLength(noteId, 1, 128) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == noteId &&
+        validStringLength(data.ownerId, 1, 128) &&
+        data.ownerId == uid &&
+        validStringLength(data.title, 0, 200) &&
+        validStringLength(data.body, 0, 20000) &&
+        validNonEmptyTrimmedString(data.category, 1, 40) &&
+        data.anchors is list &&
+        data.anchors.size() <= 50 &&
+        (data.anchors.size() == 0 || isValidVerseAnchor(data.anchors[0])) &&
+        data.updatedAt is timestamp &&
+        data.isDeleted is bool;
+    }
+
+    function isValidSharedNotePack(data, code) {
+      return hasOnlyAllowedFields(['code', 'ownerId', 'title', 'isPublic', 'noteCount', 'notes', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['code', 'ownerId', 'title', 'isPublic', 'noteCount', 'notes', 'createdAt', 'updatedAt']) &&
+        validStringLength(code, 4, 32) &&
+        validStringLength(data.code, 4, 32) &&
+        data.code == code &&
+        validStringLength(data.ownerId, 1, 128) &&
+        validNonEmptyTrimmedString(data.title, 1, 120) &&
+        data.isPublic is bool &&
+        data.noteCount is int &&
+        data.noteCount >= 1 &&
+        data.noteCount <= 100 &&
+        data.notes is list &&
+        data.notes.size() >= 1 &&
+        data.notes.size() <= 100 &&
+        data.notes.size() == data.noteCount &&
+        isValidSharedNoteItem(data.notes[0]) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private user account document containing PII (email, phone).
+    // Strictly owner-only read/create/update to prevent PII leaks.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data);
+      allow update: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+
+      // Owner-scoped synced study notes.
+      match /notes/{noteId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidNote(request.resource.data, uid, noteId);
+        allow update: if isOwner(uid) &&
+          isValidNote(request.resource.data, uid, noteId) &&
+          areImmutableFieldsUnchanged(['id', 'ownerId']) &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Non-PII public profile directory for friend discovery and profile views.
+    match /public_profiles/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) &&
+        isValidPublicProfile(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isValidPublicProfile(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    // Shared note packs keyed by human-readable share code (e.g., KJV-7X92-AB).
+    // Rule 5 Privacy: Exact-code get is allowed for any signed-in user to preview/import;
+    // list queries can ONLY return the caller's own packs or packs marked isPublic == true.
+    match /shared_note_packs/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() &&
+        (resource.data.ownerId == request.auth.uid ||
+         resource.data.isPublic == true);
+      allow create: if isAuthenticated() &&
+        uidUnchanged() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        isValidSharedNotePack(request.resource.data, code);
+      allow update: if isDocOwner() &&
+        uidNotModified() &&
+        isValidSharedNotePack(request.resource.data, code) &&
+        areImmutableFieldsUnchanged(['ownerId', 'code', 'createdAt', 'notes', 'noteCount']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'isPublic', 'updatedAt']) &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.code == resource.data.code &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    // Default deny catch-all for any unmatched path.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
