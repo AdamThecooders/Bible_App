@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../auth/auth_providers.dart';
@@ -213,11 +212,15 @@ class MockShareCodeRepository implements ShareCodeRepository {
       );
 }
 
-class SupabaseShareCodeRepository implements ShareCodeRepository {
-  SupabaseShareCodeRepository(this._client, this._db);
+/// Cloud Firestore share code repository (`shared_note_packs/{code}`).
+class FirebaseShareCodeRepository implements ShareCodeRepository {
+  FirebaseShareCodeRepository(this._firestore, this._db);
 
-  final SupabaseClient _client;
+  final FirebaseFirestore _firestore;
   final AppDatabase _db;
+
+  CollectionReference<Map<String, dynamic>> get _packs =>
+      _firestore.collection('shared_note_packs');
 
   @override
   Future<ShareCodeSummary> generateCode({
@@ -229,66 +232,101 @@ class SupabaseShareCodeRepository implements ShareCodeRepository {
     if (notes.isEmpty) {
       throw const ShareCodeException('Select at least one note to share.');
     }
-    final cleanTitle = title.trim().isEmpty ? 'Study Notes Pack' : title.trim();
+    if (notes.length > 100) {
+      throw const ShareCodeException('You can share up to 100 notes per code.');
+    }
+
+    final trimmedTitle = title.trim();
+    final safeTitle = trimmedTitle.isEmpty
+        ? 'Study Notes Pack'
+        : _clampString(trimmedTitle, 120);
+
     final items = notes
         .map(
           (n) => SharedNoteItem(
-            title: n.note.title,
-            body: n.note.body,
-            category: n.note.category,
-            anchors: n.anchors,
+            title: _clampString(n.note.title, 200),
+            body: _clampString(n.note.body, 20000),
+            category: n.note.category.trim().isEmpty
+                ? 'General'
+                : _clampString(n.note.category.trim(), 40),
+            anchors: n.anchors.take(50).toList(growable: false),
           ).toJson(),
         )
         .toList(growable: false);
 
-    for (var attempt = 0; attempt < 5; attempt++) {
-      final code = generateFormattedShareCode();
-      try {
-        final row = await _client
-            .from('shared_note_packs')
-            .insert({
-              'code': code,
-              'owner_id': ownerId,
-              'title': cleanTitle,
-              'is_public': isPublic,
-              'payload': {'title': cleanTitle, 'notes': items},
-              'note_count': notes.length,
-            })
-            .select()
-            .single();
+    try {
+      for (var attempt = 0; attempt < 6; attempt++) {
+        final candidate = generateFormattedShareCode();
+        final created = await _firestore.runTransaction<bool>((tx) async {
+          final ref = _packs.doc(candidate);
+          final snap = await tx.get(ref);
+          if (snap.exists) return false;
 
-        return _mapRow(row);
-      } on PostgrestException catch (e) {
-        if (e.code == '23505' && attempt < 4) continue;
-        throw ShareCodeException(e.message);
+          tx.set(ref, {
+            'code': candidate,
+            'ownerId': ownerId,
+            'title': safeTitle,
+            'isPublic': isPublic,
+            'noteCount': items.length,
+            'notes': items,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return true;
+        });
+
+        if (created) {
+          return ShareCodeSummary(
+            code: candidate,
+            ownerId: ownerId,
+            title: safeTitle,
+            isPublic: isPublic,
+            noteCount: items.length,
+            createdAt: DateTime.now().toUtc(),
+          );
+        }
       }
+      throw const ShareCodeException('Failed to generate unique share code.');
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Could not create share code (${e.code}).',
+      );
     }
-    throw const ShareCodeException('Failed to generate unique share code.');
   }
 
   @override
   Future<List<ShareCodeSummary>> listMyCodes(String ownerId) async {
-    final rows = await _client
-        .from('shared_note_packs')
-        .select('code, owner_id, title, is_public, note_count, created_at')
-        .eq('owner_id', ownerId)
-        .order('created_at', ascending: false);
-    return (rows as List<dynamic>)
-        .map((r) => _mapRow(r as Map<String, dynamic>))
-        .toList(growable: false);
+    try {
+      final snap = await _packs
+          .where('ownerId', isEqualTo: ownerId)
+          .orderBy('createdAt', descending: true)
+          .get();
+      return snap.docs
+          .map((d) => _mapDoc(d.id, d.data()))
+          .toList(growable: false);
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Failed to load your note codes (${e.code}).',
+      );
+    }
   }
 
   @override
   Future<List<ShareCodeSummary>> listPublicCodesByOwner(String ownerId) async {
-    final rows = await _client
-        .from('shared_note_packs')
-        .select('code, owner_id, title, is_public, note_count, created_at')
-        .eq('owner_id', ownerId)
-        .eq('is_public', true)
-        .order('created_at', ascending: false);
-    return (rows as List<dynamic>)
-        .map((r) => _mapRow(r as Map<String, dynamic>))
-        .toList(growable: false);
+    try {
+      final snap = await _packs
+          .where('ownerId', isEqualTo: ownerId)
+          .where('isPublic', isEqualTo: true)
+          .orderBy('createdAt', descending: true)
+          .get();
+      return snap.docs
+          .map((d) => _mapDoc(d.id, d.data()))
+          .toList(growable: false);
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Failed to load public note codes (${e.code}).',
+      );
+    }
   }
 
   @override
@@ -297,38 +335,48 @@ class SupabaseShareCodeRepository implements ShareCodeRepository {
     required String ownerId,
     required bool isPublic,
   }) async {
-    await _client
-        .from('shared_note_packs')
-        .update({'is_public': isPublic})
-        .eq('code', code)
-        .eq('owner_id', ownerId);
+    try {
+      await _packs.doc(code).update({
+        'isPublic': isPublic,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Failed to update visibility (${e.code}).',
+      );
+    }
   }
 
   @override
   Future<SharedPackPreview> previewCode(String code) async {
     final clean = normalizeShareCode(code);
-    if (clean.isEmpty) {
+    if (clean.length < 4 || clean.length > 32) {
       throw const ShareCodeException('Enter a valid share code.');
     }
-    final result = await _client.rpc(
-      'import_pack',
-      params: {'p_code': clean},
-    );
-    if (result == null) {
-      throw ShareCodeException('No shared notes found for code "$clean".');
-    }
-    final data = result as Map<String, dynamic>;
-    final rawNotes = (data['notes'] as List<dynamic>?) ?? const [];
-    final items = rawNotes
-        .map((e) => SharedNoteItem.fromJson(e as Map<String, dynamic>))
-        .toList(growable: false);
+    try {
+      final doc = await _packs.doc(clean).get();
+      final data = doc.data();
+      if (!doc.exists || data == null) {
+        throw ShareCodeException('No shared notes found for code "$clean".');
+      }
 
-    return SharedPackPreview(
-      code: clean,
-      title: (data['title'] as String?) ?? 'Shared Study Pack',
-      isPublic: (data['is_public'] as bool?) ?? false,
-      items: items,
-    );
+      final rawNotes = (data['notes'] as List<dynamic>?) ?? const [];
+      final items = rawNotes
+          .whereType<Map>()
+          .map((e) => SharedNoteItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(growable: false);
+
+      return SharedPackPreview(
+        code: (data['code'] as String?) ?? clean,
+        title: (data['title'] as String?) ?? 'Shared Study Pack',
+        isPublic: (data['isPublic'] as bool?) ?? false,
+        items: items,
+      );
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Could not load share code (${e.code}).',
+      );
+    }
   }
 
   @override
@@ -353,22 +401,37 @@ class SupabaseShareCodeRepository implements ShareCodeRepository {
     );
   }
 
-  ShareCodeSummary _mapRow(Map<String, dynamic> row) => ShareCodeSummary(
-        code: row['code'] as String,
-        ownerId: row['owner_id'] as String,
-        title: row['title'] as String,
-        isPublic: (row['is_public'] as bool?) ?? false,
-        noteCount: row['note_count'] as int,
-        createdAt: DateTime.parse(row['created_at'] as String).toUtc(),
-      );
+  ShareCodeSummary _mapDoc(String docId, Map<String, dynamic> data) {
+    final rawCreated = data['createdAt'];
+    final DateTime createdAt;
+    if (rawCreated is Timestamp) {
+      createdAt = rawCreated.toDate().toUtc();
+    } else if (rawCreated is String) {
+      createdAt = DateTime.parse(rawCreated).toUtc();
+    } else {
+      createdAt = DateTime.now().toUtc();
+    }
+
+    return ShareCodeSummary(
+      code: (data['code'] as String?) ?? docId,
+      ownerId: (data['ownerId'] as String?) ?? '',
+      title: (data['title'] as String?) ?? 'Study Notes Pack',
+      isPublic: (data['isPublic'] as bool?) ?? false,
+      noteCount: (data['noteCount'] as num?)?.toInt() ?? 0,
+      createdAt: createdAt,
+    );
+  }
+
+  static String _clampString(String value, int maxLen) =>
+      value.length <= maxLen ? value : value.substring(0, maxLen);
 }
 
 final shareCodeRepositoryProvider = Provider<ShareCodeRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
-  if (AppConfig.isLiveSupabase) {
-    return SupabaseShareCodeRepository(Supabase.instance.client, db);
+  if (ref.watch(isMockBackendProvider)) {
+    return MockShareCodeRepository(db);
   }
-  return MockShareCodeRepository(db);
+  return FirebaseShareCodeRepository(FirebaseFirestore.instance, db);
 });
 
 final myShareCodesProvider = FutureProvider<List<ShareCodeSummary>>((ref) async {

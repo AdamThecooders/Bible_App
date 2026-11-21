@@ -72,3 +72,13 @@ class AuthException implements Exception {
   @override
   String toString() => message;
 }
+
+class EmailVerificationRequiredException extends AuthException {
+  const EmailVerificationRequiredException({
+    required this.email,
+    String message =
+        'Please verify your email via the link sent to your inbox before signing in.',
+  }) : super(message);
+
+  final String email;
+}

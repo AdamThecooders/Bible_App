@@ -1,8 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-import '../../../core/config/app_config.dart';
 import '../../../core/connectivity/connectivity_provider.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
@@ -37,10 +36,10 @@ class SyncStatusState {
 }
 
 final notesRemoteRepositoryProvider = Provider<NotesRemoteRepository>((ref) {
-  if (AppConfig.isLiveSupabase) {
-    return SupabaseNotesRemoteRepository(Supabase.instance.client);
+  if (ref.watch(isMockBackendProvider)) {
+    return MockNotesRemoteRepository(ref.watch(appDatabaseProvider));
   }
-  return MockNotesRemoteRepository(ref.watch(appDatabaseProvider));
+  return FirebaseNotesRemoteRepository(FirebaseFirestore.instance);
 });
 
 /// Drains `PendingSyncQueue` and pulls remote note updates when online and logged in.

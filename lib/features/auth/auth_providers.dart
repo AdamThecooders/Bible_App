@@ -1,5 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:firebase_core/firebase_core.dart' show Firebase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../core/config/app_config.dart';
 import '../../core/database/database_providers.dart';
@@ -9,9 +10,9 @@ import '../notes/sync/sync_service.dart';
 import '../profile/profile_repository.dart';
 import 'auth_models.dart';
 import 'auth_repository.dart';
+import 'firebase_auth_repository.dart';
 import 'mock_auth_repository.dart';
 import 'secure_session_store.dart';
-import 'supabase_auth_repository.dart';
 
 final sessionStorageProvider = Provider<SessionStorage>((ref) {
   return const FlutterSecureSessionStorage();
@@ -19,8 +20,8 @@ final sessionStorageProvider = Provider<SessionStorage>((ref) {
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final AuthRepository repo;
-  if (AppConfig.isLiveSupabase) {
-    repo = SupabaseAuthRepository(Supabase.instance.client);
+  if (AppConfig.isLiveFirebase && Firebase.apps.isNotEmpty) {
+    repo = FirebaseAuthRepository(FirebaseAuth.instance);
   } else {
     repo = MockAuthRepository(
       prefs: ref.watch(sharedPreferencesProvider),
@@ -29,6 +30,13 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   }
   ref.onDispose(repo.dispose);
   return repo;
+});
+
+/// True when running in dev mock mode or when `authRepositoryProvider` is
+/// overridden with a mock repository in tests.
+final isMockBackendProvider = Provider<bool>((ref) {
+  if (AppConfig.isMockBackend) return true;
+  return ref.watch(authRepositoryProvider).isMockMode;
 });
 
 final authSessionStreamProvider = StreamProvider<AuthSession?>((ref) async* {

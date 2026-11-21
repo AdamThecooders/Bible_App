@@ -4,6 +4,7 @@ import 'package:bible_app/features/auth/auth_models.dart';
 import 'package:bible_app/features/notes/sync/notes_remote_repository.dart';
 import 'package:bible_app/features/notes/sync/sync_service.dart';
 import 'package:bible_app/features/share_codes/share_code_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -156,5 +157,41 @@ void main() {
     expect(importedNotes.first.note.sourceCode, privatePack.code);
     expect(importedNotes.first.note.ownerId, 'user-b');
     expect(importedNotes.first.anchors.first.displayLabel, 'Psalms 23:1-3');
+  });
+
+  test('RemoteNotePayload round-trips Firestore Timestamp and VerseAnchors matching firestore.rules', () {
+    final nowUtc = DateTime.utc(2026, 11, 21, 8, 30, 0);
+    final payload = RemoteNotePayload(
+      id: 'note-uuid-1',
+      ownerId: 'uid-123',
+      title: 'Grace',
+      body: 'By grace are ye saved.',
+      category: 'Study',
+      anchors: const [
+        VerseAnchor(
+          id: 'anchor-1',
+          bookId: 49,
+          bookName: 'Ephesians',
+          chapter: 2,
+          verseStart: 8,
+          verseEnd: 9,
+        ),
+      ],
+      updatedAt: nowUtc,
+      isDeleted: false,
+    );
+
+    final firestoreMap = payload.toFirestore();
+    expect(firestoreMap['updatedAt'], isA<Timestamp>());
+    expect(
+      firestoreMap.keys.toSet(),
+      {'id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted'},
+    );
+
+    final roundTrip = RemoteNotePayload.fromFirestore(firestoreMap);
+    expect(roundTrip.id, 'note-uuid-1');
+    expect(roundTrip.ownerId, 'uid-123');
+    expect(roundTrip.updatedAt, nowUtc);
+    expect(roundTrip.anchors.single.displayLabel, 'Ephesians 2:8-9');
   });
 }

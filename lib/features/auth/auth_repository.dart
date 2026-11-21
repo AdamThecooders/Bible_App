@@ -8,6 +8,10 @@ abstract class AuthRepository {
 
   bool get isMockMode;
 
+  /// `true` when registration/reset verify via emailed Firebase links instead of
+  /// in-app 6-digit OTP entry.
+  bool get usesVerificationLinks;
+
   bool isChannelAvailable(OtpChannel channel);
 
   String? channelUnavailableReason(OtpChannel channel);
@@ -27,6 +31,10 @@ abstract class AuthRepository {
     required String code,
     required OtpChannel channel,
   });
+
+  /// Reloads the pending registration and returns an authenticated session
+  /// once the user has clicked their email verification link.
+  Future<AuthSession?> completeEmailLinkVerification();
 
   Future<AuthSession> login({
     required String identifier,

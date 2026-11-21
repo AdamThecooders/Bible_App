@@ -1,3 +1,4 @@
+import 'package:bible_app/core/config/app_config.dart';
 import 'package:bible_app/core/routing/auth_gate.dart';
 import 'package:bible_app/features/auth/auth_models.dart';
 import 'package:bible_app/features/auth/mock_auth_repository.dart';
@@ -6,6 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  group('AppConfig defaults', () {
+    test('defaults to firebase backend when BACKEND dart-define is omitted', () {
+      expect(AppConfig.backend, 'firebase');
+      expect(AppConfig.isLiveFirebase, isTrue);
+      expect(AppConfig.isMockBackend, isFalse);
+    });
+  });
+
   group('AuthGate evaluation', () {
     test('returns offline when disconnected regardless of auth state', () {
       expect(

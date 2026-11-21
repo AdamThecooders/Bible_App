@@ -75,7 +75,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
   }
 
-  Future<void> _verify() async {
+  Future<void> _verifyOtp() async {
     final code = _codeController.text.trim();
     if (code.length < 6) {
       setState(() => _error = 'Enter the 6-digit verification code.');
@@ -135,11 +135,41 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     }
   }
 
+  Future<void> _checkEmailVerified() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _info = null;
+    });
+
+    try {
+      final session =
+          await ref.read(authRepositoryProvider).completeEmailLinkVerification();
+      if (session == null) {
+        setState(
+          () => _error =
+              'Email is not verified yet. Open the link in your inbox (also check spam) and tap again.',
+        );
+        return;
+      }
+      final target =
+          await ref.read(postLoginHandoffProvider).completeLogin(session);
+      if (mounted) context.go(target);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
+    } catch (e) {
+      setState(() => _error = 'Verification check failed: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _resend() async {
     setState(() {
       _error = null;
       _info = null;
     });
+    final usesLinks = ref.read(authRepositoryProvider).usesVerificationLinks;
     try {
       await ref.read(authRepositoryProvider).resendOtp(
             identifier: widget.args.identifier,
@@ -147,7 +177,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             purpose: widget.args.purpose,
           );
       _startCooldown();
-      setState(() => _info = 'A new OTP code has been sent.');
+      setState(
+        () => _info = usesLinks
+            ? 'A new email link has been sent.'
+            : 'A new OTP code has been sent.',
+      );
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     }
@@ -155,118 +189,233 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isMock = ref.watch(authRepositoryProvider).isMockMode;
+    final repo = ref.watch(authRepositoryProvider);
+    final isMock = repo.isMockMode;
+    final usesLinks = repo.usesVerificationLinks;
     final theme = Theme.of(context);
     final channelLabel =
         widget.args.channel == OtpChannel.email ? 'Email' : 'SMS';
 
+    final String appBarTitle;
+    if (usesLinks) {
+      appBarTitle = _isPasswordReset
+          ? 'Password Reset Email Sent'
+          : 'Verify Your Email';
+    } else {
+      appBarTitle = _isPasswordReset
+          ? 'Verify & Reset Password'
+          : 'Verify $channelLabel OTP';
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isPasswordReset ? 'Verify & Reset Password' : 'Verify $channelLabel OTP',
-        ),
-      ),
+      appBar: AppBar(title: Text(appBarTitle)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            if (isMock)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Chip(
-                  avatar: const Icon(Icons.developer_mode, size: 18),
-                  label: const Text('Dev Mock Mode — Enter 123456'),
-                  backgroundColor: theme.colorScheme.secondaryContainer,
-                ),
-              ),
-            Text(
-              'Enter the 6-digit code sent via $channelLabel to:',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.args.identifier,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _codeController,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: '6-Digit OTP Code',
-                hintText: '123456',
-                prefixIcon: Icon(Icons.pin_outlined),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (_isPasswordReset) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _newPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New Password (min 6 characters)',
-                  prefixIcon: Icon(Icons.lock_reset),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _confirmPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm New Password',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-            ],
-            if (_info != null) ...[
-              const SizedBox(height: 10),
-              Text(_info!, style: TextStyle(color: theme.colorScheme.primary)),
-            ],
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: _loading ? null : _verify,
-              child: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      _isPasswordReset ? 'Reset Password' : 'Verify & Continue',
-                    ),
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed:
-                  (_secondsRemaining > 0 || _loading) ? null : _resend,
-              child: Text(
-                _secondsRemaining > 0
-                    ? 'Resend OTP in ${_secondsRemaining}s'
-                    : 'Resend OTP',
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.menu_book),
-              label: const Text('Continue as Guest'),
-              onPressed: () {
-                ref.read(intendedRouteProvider.notifier).state = null;
-                context.go('/bible');
-              },
-            ),
-          ],
-        ),
+        child: usesLinks
+            ? _buildLinkVerificationBody(theme)
+            : _buildOtpBody(theme, isMock: isMock, channelLabel: channelLabel),
       ),
+    );
+  }
+
+  Widget _buildLinkVerificationBody(ThemeData theme) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Card(
+          color: theme.colorScheme.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  _isPasswordReset
+                      ? Icons.lock_reset
+                      : Icons.mark_email_unread_outlined,
+                  size: 36,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _isPasswordReset
+                      ? 'We sent a password reset link to:'
+                      : 'We sent a verification link to:',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.args.identifier,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _isPasswordReset
+                      ? 'Open the link in your email to choose a new password, then return here to sign in.'
+                      : 'Open your inbox, tap the Firebase verification link, then return here and tap below.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+        ],
+        if (_info != null) ...[
+          const SizedBox(height: 12),
+          Text(_info!, style: TextStyle(color: theme.colorScheme.primary)),
+        ],
+        const SizedBox(height: 18),
+        if (_isPasswordReset)
+          FilledButton(
+            onPressed: () => context.go('/auth/login'),
+            child: const Text('Back to Sign In'),
+          )
+        else
+          FilledButton(
+            onPressed: _loading ? null : _checkEmailVerified,
+            child: _loading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text("I've Verified — Continue"),
+          ),
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: (_secondsRemaining > 0 || _loading) ? null : _resend,
+          child: Text(
+            _secondsRemaining > 0
+                ? 'Resend Email in ${_secondsRemaining}s'
+                : (_isPasswordReset
+                    ? 'Resend Reset Link'
+                    : 'Resend Verification Email'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.menu_book),
+          label: const Text('Continue as Guest'),
+          onPressed: () {
+            ref.read(intendedRouteProvider.notifier).state = null;
+            context.go('/bible');
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOtpBody(
+    ThemeData theme, {
+    required bool isMock,
+    required String channelLabel,
+  }) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (isMock)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Chip(
+              avatar: const Icon(Icons.developer_mode, size: 18),
+              label: const Text('Dev Mock Mode — Enter 123456'),
+              backgroundColor: theme.colorScheme.secondaryContainer,
+            ),
+          ),
+        Text(
+          'Enter the 6-digit code sent via $channelLabel to:',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.args.identifier,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _codeController,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          decoration: const InputDecoration(
+            labelText: '6-Digit OTP Code',
+            hintText: '123456',
+            prefixIcon: Icon(Icons.pin_outlined),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (_isPasswordReset) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _newPasswordController,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'New Password (min 6 characters)',
+              prefixIcon: Icon(Icons.lock_reset),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirmPasswordController,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Confirm New Password',
+              prefixIcon: Icon(Icons.lock_outline),
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+        ],
+        if (_info != null) ...[
+          const SizedBox(height: 10),
+          Text(_info!, style: TextStyle(color: theme.colorScheme.primary)),
+        ],
+        const SizedBox(height: 18),
+        FilledButton(
+          onPressed: _loading ? null : _verifyOtp,
+          child: _loading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(
+                  _isPasswordReset ? 'Reset Password' : 'Verify & Continue',
+                ),
+        ),
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: (_secondsRemaining > 0 || _loading) ? null : _resend,
+          child: Text(
+            _secondsRemaining > 0
+                ? 'Resend OTP in ${_secondsRemaining}s'
+                : 'Resend OTP',
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.menu_book),
+          label: const Text('Continue as Guest'),
+          onPressed: () {
+            ref.read(intendedRouteProvider.notifier).state = null;
+            context.go('/bible');
+          },
+        ),
+      ],
     );
   }
 }

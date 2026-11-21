@@ -94,18 +94,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
               ),
             Text(
-              'Choose how to receive your 6-digit recovery OTP.',
+              repo.usesVerificationLinks
+                  ? 'Choose how to receive your recovery link.'
+                  : 'Choose how to receive your 6-digit recovery OTP.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
             SegmentedButton<OtpChannel>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: OtpChannel.email,
-                  icon: Icon(Icons.email_outlined),
-                  label: Text('Email OTP'),
+                  icon: const Icon(Icons.email_outlined),
+                  label: Text(
+                    repo.usesVerificationLinks ? 'Email Link' : 'Email OTP',
+                  ),
                 ),
-                ButtonSegment(
+                const ButtonSegment(
                   value: OtpChannel.sms,
                   icon: Icon(Icons.sms_outlined),
                   label: Text('SMS OTP'),
@@ -161,7 +165,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Send Recovery OTP'),
+                  : Text(
+                      repo.usesVerificationLinks
+                          ? 'Send Password Reset Link'
+                          : 'Send Recovery OTP',
+                    ),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

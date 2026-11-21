@@ -100,13 +100,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             Text('Verification Channel', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             SegmentedButton<OtpChannel>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: OtpChannel.email,
-                  icon: Icon(Icons.email_outlined),
-                  label: Text('Email OTP'),
+                  icon: const Icon(Icons.email_outlined),
+                  label: Text(
+                    repo.usesVerificationLinks ? 'Email Link' : 'Email OTP',
+                  ),
                 ),
-                ButtonSegment(
+                const ButtonSegment(
                   value: OtpChannel.sms,
                   icon: Icon(Icons.sms_outlined),
                   label: Text('SMS OTP'),
@@ -185,7 +187,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Send Verification OTP'),
+                  : Text(
+                      repo.usesVerificationLinks
+                          ? 'Register & Send Verification Link'
+                          : 'Send Verification OTP',
+                    ),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

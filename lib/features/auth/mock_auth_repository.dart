@@ -83,6 +83,9 @@ class MockAuthRepository implements AuthRepository {
   bool get isMockMode => true;
 
   @override
+  bool get usesVerificationLinks => false;
+
+  @override
   bool isChannelAvailable(OtpChannel channel) => true;
 
   @override
@@ -186,6 +189,9 @@ class MockAuthRepository implements AuthRepository {
     await _persistSession(session);
     return session;
   }
+
+  @override
+  Future<AuthSession?> completeEmailLinkVerification() async => _currentSession;
 
   @override
   Future<AuthSession> login({

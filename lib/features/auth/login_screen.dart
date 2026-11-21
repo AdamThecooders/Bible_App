@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/routing/auth_gate.dart';
 import 'auth_models.dart';
 import 'auth_providers.dart';
+import 'otp_verification_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -48,6 +49,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final target =
           await ref.read(postLoginHandoffProvider).completeLogin(session);
       if (mounted) context.go(target);
+    } on EmailVerificationRequiredException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      context.push(
+        '/auth/otp',
+        extra: OtpScreenArgs(
+          identifier: e.email,
+          channel: OtpChannel.email,
+          purpose: OtpPurpose.registration,
+        ),
+      );
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {

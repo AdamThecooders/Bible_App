@@ -1,7 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:firebase_core/firebase_core.dart' show Firebase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
 import 'core/connectivity/connectivity_provider.dart';
@@ -13,10 +14,11 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/reader_settings_provider.dart';
 import 'features/auth/auth_providers.dart';
 import 'features/auth/auth_repository.dart';
+import 'features/auth/firebase_auth_repository.dart';
 import 'features/auth/mock_auth_repository.dart';
 import 'features/auth/secure_session_store.dart';
-import 'features/auth/supabase_auth_repository.dart';
 import 'features/notes/sync/sync_service.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,24 +28,20 @@ Future<void> main() async {
   final appDb = AppDatabase.openLocal();
   const sessionStorage = FlutterSecureSessionStorage();
 
-  var liveSupabaseReady = false;
-  if (AppConfig.isLiveSupabase) {
+  var liveFirebaseReady = false;
+  if (AppConfig.isLiveFirebase) {
     try {
-      await Supabase.initialize(
-        url: AppConfig.supabaseUrl,
-        publishableKey: AppConfig.supabaseKey,
-        authOptions: FlutterAuthClientOptions(
-          localStorage: SupabaseSecureLocalStorage(),
-        ),
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
       );
-      liveSupabaseReady = true;
+      liveFirebaseReady = true;
     } catch (_) {
-      // Never block offline startup if remote initialization fails.
+      // Never block offline startup if Firebase initialization fails.
     }
   }
 
-  final AuthRepository authRepo = liveSupabaseReady
-      ? SupabaseAuthRepository(Supabase.instance.client)
+  final AuthRepository authRepo = liveFirebaseReady
+      ? FirebaseAuthRepository(FirebaseAuth.instance)
       : MockAuthRepository(prefs: prefs, sessionStorage: sessionStorage);
   await authRepo.initialize();
 

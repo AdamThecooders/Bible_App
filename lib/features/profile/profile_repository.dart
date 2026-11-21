@@ -1,8 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../auth/auth_models.dart';
@@ -128,40 +127,74 @@ class MockProfileRepository implements ProfileRepository {
   }
 }
 
-class SupabaseProfileRepository implements ProfileRepository {
-  SupabaseProfileRepository(this._client);
+/// Cloud Firestore profile repository matching `firestore.rules`:
+/// - `users/{uid}` (owner-only private profile with email/phone PII)
+/// - `public_profiles/{uid}` (authenticated-readable directory with NO PII)
+class FirebaseProfileRepository implements ProfileRepository {
+  FirebaseProfileRepository(this._firestore);
 
-  final SupabaseClient _client;
+  final FirebaseFirestore _firestore;
+
+  DocumentReference<Map<String, dynamic>> _userRef(String uid) =>
+      _firestore.collection('users').doc(uid);
+
+  DocumentReference<Map<String, dynamic>> _publicRef(String uid) =>
+      _firestore.collection('public_profiles').doc(uid);
 
   @override
   Future<UserProfile> ensureProfile(AuthSession session) async {
-    final existing = await _client
-        .from('profiles')
-        .select()
-        .eq('id', session.userId)
-        .maybeSingle();
+    final userRef = _userRef(session.userId);
+    final pubRef = _publicRef(session.userId);
 
-    if (existing != null) {
-      return UserProfile(
-        userId: session.userId,
-        displayName: (existing['display_name'] as String?) ?? session.displayName,
-        bio: (existing['bio'] as String?) ?? '',
-        email: session.email,
-        phone: session.phone,
-      );
+    final snapshots = await Future.wait([userRef.get(), pubRef.get()]);
+    final userDoc = snapshots[0];
+    final pubDoc = snapshots[1];
+    final userData = userDoc.data();
+    final pubData = pubDoc.data();
+
+    final resolvedName = _sanitizeDisplayName(
+      (userData?['displayName'] as String?) ??
+          (pubData?['displayName'] as String?) ??
+          session.displayName,
+    );
+    final resolvedBio = _sanitizeBio(
+      (userData?['bio'] as String?) ?? (pubData?['bio'] as String?) ?? '',
+    );
+    final resolvedEmail =
+        _sanitizeEmail((userData?['email'] as String?) ?? session.email);
+    final resolvedPhone =
+        _sanitizePhone((userData?['phone'] as String?) ?? session.phone);
+
+    if (!userDoc.exists || !pubDoc.exists) {
+      final batch = _firestore.batch();
+      if (!userDoc.exists) {
+        batch.set(userRef, {
+          'displayName': resolvedName,
+          'bio': resolvedBio,
+          'email': resolvedEmail,
+          'phone': resolvedPhone,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      if (!pubDoc.exists) {
+        batch.set(pubRef, {
+          'uid': session.userId,
+          'displayName': resolvedName,
+          'bio': resolvedBio,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
     }
-
-    await _client.from('profiles').upsert({
-      'id': session.userId,
-      'display_name': session.displayName,
-      'bio': '',
-    });
 
     return UserProfile(
       userId: session.userId,
-      displayName: session.displayName,
-      email: session.email,
-      phone: session.phone,
+      displayName: resolvedName,
+      bio: resolvedBio,
+      email: resolvedEmail,
+      phone: resolvedPhone,
     );
   }
 
@@ -173,28 +206,92 @@ class SupabaseProfileRepository implements ProfileRepository {
     String? email,
     String? phone,
   }) async {
-    final cleanName = displayName.trim();
-    final cleanBio = bio.trim();
-    await _client.from('profiles').upsert({
-      'id': userId,
-      'display_name': cleanName,
-      'bio': cleanBio,
-    });
+    final cleanName = _sanitizeDisplayName(displayName);
+    final cleanBio = _sanitizeBio(bio);
+    final cleanEmail = _sanitizeEmail(email);
+    final cleanPhone = _sanitizePhone(phone);
+
+    final userRef = _userRef(userId);
+    final pubRef = _publicRef(userId);
+    final snapshots = await Future.wait([userRef.get(), pubRef.get()]);
+    final userExists = snapshots[0].exists;
+    final pubExists = snapshots[1].exists;
+
+    final batch = _firestore.batch();
+    if (userExists) {
+      batch.update(userRef, {
+        'displayName': cleanName,
+        'bio': cleanBio,
+        'email': cleanEmail,
+        'phone': cleanPhone,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      batch.set(userRef, {
+        'displayName': cleanName,
+        'bio': cleanBio,
+        'email': cleanEmail,
+        'phone': cleanPhone,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    if (pubExists) {
+      batch.update(pubRef, {
+        'displayName': cleanName,
+        'bio': cleanBio,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      batch.set(pubRef, {
+        'uid': userId,
+        'displayName': cleanName,
+        'bio': cleanBio,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+
     return UserProfile(
       userId: userId,
       displayName: cleanName,
       bio: cleanBio,
-      email: email,
-      phone: phone,
+      email: cleanEmail,
+      phone: cleanPhone,
     );
+  }
+
+  static String _sanitizeDisplayName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'Reader';
+    return trimmed.length <= 80 ? trimmed : trimmed.substring(0, 80);
+  }
+
+  static String _sanitizeBio(String raw) {
+    final trimmed = raw.trim();
+    return trimmed.length <= 300 ? trimmed : trimmed.substring(0, 300);
+  }
+
+  static String? _sanitizeEmail(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed.length <= 254 ? trimmed : trimmed.substring(0, 254);
+  }
+
+  static String? _sanitizePhone(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed.length <= 32 ? trimmed : trimmed.substring(0, 32);
   }
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
-  if (AppConfig.isLiveSupabase) {
-    return SupabaseProfileRepository(Supabase.instance.client);
+  if (ref.watch(isMockBackendProvider)) {
+    return MockProfileRepository(ref.watch(appDatabaseProvider));
   }
-  return MockProfileRepository(ref.watch(appDatabaseProvider));
+  return FirebaseProfileRepository(FirebaseFirestore.instance);
 });
 
 final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {

@@ -1,5 +1,4 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Abstraction over encrypted token/session storage so tests can run headlessly.
 abstract class SessionStorage {
@@ -39,31 +38,4 @@ class InMemorySessionStorage implements SessionStorage {
   Future<void> delete(String key) async {
     _store.remove(key);
   }
-}
-
-/// Custom `LocalStorage` passed to `Supabase.initialize` so Supabase auth
-/// tokens are persisted via `flutter_secure_storage` instead of plaintext prefs.
-class SupabaseSecureLocalStorage extends LocalStorage {
-  SupabaseSecureLocalStorage({
-    this.storageKey = 'kjv_bible_supabase_session',
-  });
-
-  final String storageKey;
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
-
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<bool> hasAccessToken() => _storage.containsKey(key: storageKey);
-
-  @override
-  Future<String?> accessToken() => _storage.read(key: storageKey);
-
-  @override
-  Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: storageKey, value: persistSessionString);
-
-  @override
-  Future<void> removePersistedSession() => _storage.delete(key: storageKey);
 }

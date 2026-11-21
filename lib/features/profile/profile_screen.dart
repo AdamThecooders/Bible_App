@@ -64,6 +64,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SnackBar(content: Text('Profile updated.')),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update profile: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _savingProfile = false);
     }
@@ -72,12 +78,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _toggleVisibility(ShareCodeSummary item, bool isPublic) async {
     final session = ref.read(authSessionProvider);
     if (session == null) return;
-    await ref.read(shareCodeRepositoryProvider).updateVisibility(
-          code: item.code,
-          ownerId: session.userId,
-          isPublic: isPublic,
+    try {
+      await ref.read(shareCodeRepositoryProvider).updateVisibility(
+            code: item.code,
+            ownerId: session.userId,
+            isPublic: isPublic,
+          );
+      ref.invalidate(myShareCodesProvider);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update visibility: $e')),
         );
-    ref.invalidate(myShareCodesProvider);
+      }
+    }
   }
 
   Future<void> _confirmSignOut() async {
@@ -206,7 +220,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                   Chip(
-                    label: Text(session.isMock ? 'Mock' : 'Live'),
+                    label: Text(session.isMock ? 'Mock' : 'Firebase'),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -246,11 +260,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   title: const Text('Cloud Notes Sync'),
                   subtitle: Text(
-                    pendingCount > 0
-                        ? '$pendingCount pending local change(s)'
-                        : (syncState.lastSyncedAt != null
-                            ? 'Last synced: ${syncState.lastSyncedAt!.toLocal()}'
-                            : 'All synced'),
+                    syncState.lastError != null
+                        ? 'Sync issue: ${syncState.lastError}'
+                        : (pendingCount > 0
+                            ? '$pendingCount pending local change(s)'
+                            : (syncState.lastSyncedAt != null
+                                ? 'Last synced: ${syncState.lastSyncedAt!.toLocal()}'
+                                : 'All synced')),
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: syncState.isSyncing
@@ -375,7 +391,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 14),
               OutlinedButton.icon(
                 icon: const Icon(Icons.lock_reset),
-                label: const Text('Change Password via OTP'),
+                label: Text(
+                  ref.watch(authRepositoryProvider).usesVerificationLinks
+                      ? 'Reset Password via Email Link'
+                      : 'Change Password via OTP',
+                ),
                 onPressed: () => context.push('/auth/forgot-password'),
               ),
               const SizedBox(height: 8),
