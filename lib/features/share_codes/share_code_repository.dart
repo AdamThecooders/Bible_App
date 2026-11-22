@@ -37,12 +37,78 @@ abstract class ShareCodeRepository {
     required bool isPublic,
   });
 
+  Future<void> deleteCode({
+    required String code,
+    required String ownerId,
+  });
+
   Future<SharedPackPreview> previewCode(String code);
 
   Future<int> importCode({
     required String code,
     required String? targetOwnerId,
   });
+}
+
+List<NoteWithAnchors> _deduplicateNotes(List<NoteWithAnchors> notes) {
+  final seen = <String>{};
+  final result = <NoteWithAnchors>[];
+  for (final n in notes) {
+    if (seen.add(n.note.id)) {
+      result.add(n);
+    }
+  }
+  return result;
+}
+
+void _assertNoNotesAlreadyShared(
+  List<NoteWithAnchors> notes,
+  List<ShareCodeSummary> existingPacks,
+) {
+  final conflicts = <({NoteWithAnchors note, ShareCodeSummary pack})>[];
+  for (final n in notes) {
+    final sig = noteContentSignature(
+      title: n.note.title,
+      body: n.note.body,
+      category: n.note.category,
+    );
+    for (final pack in existingPacks) {
+      if (pack.containsNote(n.note.id, contentSignature: sig)) {
+        conflicts.add((note: n, pack: pack));
+        break;
+      }
+    }
+  }
+  if (conflicts.isEmpty) return;
+
+  if (conflicts.length == 1) {
+    final c = conflicts.first;
+    throw ShareCodeException(
+      '"${c.note.note.title}" already has share code ${c.pack.code}. '
+      'Each note can only have one share code.',
+    );
+  }
+  final codes = conflicts.map((c) => c.pack.code).toSet().join(', ');
+  throw ShareCodeException(
+    'Some selected notes already have share codes ($codes). '
+    'Each note can only have one share code.',
+  );
+}
+
+List<String> _extractLegacySignatures(List<dynamic> rawNotes) {
+  final sigs = <String>[];
+  for (final entry in rawNotes) {
+    if (entry is! Map) continue;
+    final map = Map<String, dynamic>.from(entry);
+    sigs.add(
+      noteContentSignature(
+        title: (map['title'] as String?) ?? '',
+        body: (map['body'] as String?) ?? '',
+        category: (map['category'] as String?) ?? 'General',
+      ),
+    );
+  }
+  return sigs;
 }
 
 String generateFormattedShareCode([Random? rng]) {
@@ -69,9 +135,14 @@ class MockShareCodeRepository implements ShareCodeRepository {
     required String title,
     required bool isPublic,
   }) async {
-    if (notes.isEmpty) {
+    final uniqueNotes = _deduplicateNotes(notes);
+    if (uniqueNotes.isEmpty) {
       throw const ShareCodeException('Select at least one note to share.');
     }
+
+    final existingPacks = await listMyCodes(ownerId);
+    _assertNoNotesAlreadyShared(uniqueNotes, existingPacks);
+
     final cleanTitle = title.trim().isEmpty ? 'Study Notes Pack' : title.trim();
 
     late String code;
@@ -89,7 +160,8 @@ class MockShareCodeRepository implements ShareCodeRepository {
       }
     }
 
-    final items = notes
+    final noteIds = uniqueNotes.map((n) => n.note.id).toList(growable: false);
+    final items = uniqueNotes
         .map(
           (n) => SharedNoteItem(
             title: n.note.title,
@@ -100,7 +172,11 @@ class MockShareCodeRepository implements ShareCodeRepository {
         )
         .toList(growable: false);
 
-    final payloadJson = jsonEncode({'title': cleanTitle, 'notes': items});
+    final payloadJson = jsonEncode({
+      'title': cleanTitle,
+      'noteIds': noteIds,
+      'notes': items,
+    });
     final nowUtc = DateTime.now().toUtc();
 
     await _db.into(_db.mockSharedPacks).insert(
@@ -110,7 +186,7 @@ class MockShareCodeRepository implements ShareCodeRepository {
             title: cleanTitle,
             isPublic: Value(isPublic),
             payloadJson: payloadJson,
-            noteCount: notes.length,
+            noteCount: uniqueNotes.length,
             createdAt: nowUtc,
           ),
         );
@@ -120,8 +196,9 @@ class MockShareCodeRepository implements ShareCodeRepository {
       ownerId: ownerId,
       title: cleanTitle,
       isPublic: isPublic,
-      noteCount: notes.length,
+      noteCount: uniqueNotes.length,
       createdAt: nowUtc,
+      noteIds: noteIds,
     );
   }
 
@@ -152,6 +229,16 @@ class MockShareCodeRepository implements ShareCodeRepository {
     await (_db.update(_db.mockSharedPacks)
           ..where((p) => p.code.equals(code) & p.ownerId.equals(ownerId)))
         .write(MockSharedPacksCompanion(isPublic: Value(isPublic)));
+  }
+
+  @override
+  Future<void> deleteCode({
+    required String code,
+    required String ownerId,
+  }) async {
+    await (_db.delete(_db.mockSharedPacks)
+          ..where((p) => p.code.equals(code) & p.ownerId.equals(ownerId)))
+        .go();
   }
 
   @override
@@ -202,14 +289,38 @@ class MockShareCodeRepository implements ShareCodeRepository {
     );
   }
 
-  ShareCodeSummary _mapRow(MockSharedPack row) => ShareCodeSummary(
-        code: row.code,
-        ownerId: row.ownerId,
-        title: row.title,
-        isPublic: row.isPublic,
-        noteCount: row.noteCount,
-        createdAt: row.createdAt.toUtc(),
-      );
+  ShareCodeSummary _mapRow(MockSharedPack row) {
+    var noteIds = const <String>[];
+    var legacySignatures = const <String>[];
+    try {
+      final decoded = jsonDecode(row.payloadJson);
+      if (decoded is Map<String, dynamic>) {
+        final rawIds = decoded['noteIds'];
+        if (rawIds is List) {
+          noteIds = rawIds.whereType<String>().toList(growable: false);
+        }
+        if (noteIds.isEmpty) {
+          final rawNotes = decoded['notes'];
+          if (rawNotes is List) {
+            legacySignatures = _extractLegacySignatures(rawNotes);
+          }
+        }
+      }
+    } catch (_) {
+      // Ignore malformed legacy payload metadata.
+    }
+
+    return ShareCodeSummary(
+      code: row.code,
+      ownerId: row.ownerId,
+      title: row.title,
+      isPublic: row.isPublic,
+      noteCount: row.noteCount,
+      createdAt: row.createdAt.toUtc(),
+      noteIds: noteIds,
+      legacyContentSignatures: legacySignatures,
+    );
+  }
 }
 
 /// Cloud Firestore share code repository (`shared_note_packs/{code}`).
@@ -229,19 +340,26 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
     required String title,
     required bool isPublic,
   }) async {
-    if (notes.isEmpty) {
+    final uniqueNotes = _deduplicateNotes(notes);
+    if (uniqueNotes.isEmpty) {
       throw const ShareCodeException('Select at least one note to share.');
     }
-    if (notes.length > 100) {
+    if (uniqueNotes.length > 100) {
       throw const ShareCodeException('You can share up to 100 notes per code.');
     }
+
+    final existingPacks = await listMyCodes(ownerId);
+    _assertNoNotesAlreadyShared(uniqueNotes, existingPacks);
 
     final trimmedTitle = title.trim();
     final safeTitle = trimmedTitle.isEmpty
         ? 'Study Notes Pack'
         : _clampString(trimmedTitle, 120);
 
-    final items = notes
+    final noteIds = uniqueNotes
+        .map((n) => _clampString(n.note.id, 128))
+        .toList(growable: false);
+    final items = uniqueNotes
         .map(
           (n) => SharedNoteItem(
             title: _clampString(n.note.title, 200),
@@ -268,6 +386,7 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
             'title': safeTitle,
             'isPublic': isPublic,
             'noteCount': items.length,
+            'noteIds': noteIds,
             'notes': items,
             'createdAt': FieldValue.serverTimestamp(),
             'updatedAt': FieldValue.serverTimestamp(),
@@ -283,6 +402,7 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
             isPublic: isPublic,
             noteCount: items.length,
             createdAt: DateTime.now().toUtc(),
+            noteIds: noteIds,
           );
         }
       }
@@ -343,6 +463,20 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
     } on FirebaseException catch (e) {
       throw ShareCodeException(
         e.message ?? 'Failed to update visibility (${e.code}).',
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteCode({
+    required String code,
+    required String ownerId,
+  }) async {
+    try {
+      await _packs.doc(code).delete();
+    } on FirebaseException catch (e) {
+      throw ShareCodeException(
+        e.message ?? 'Failed to delete share code (${e.code}).',
       );
     }
   }
@@ -412,6 +546,15 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
       createdAt = DateTime.now().toUtc();
     }
 
+    final rawNoteIds = data['noteIds'];
+    final noteIds = rawNoteIds is List
+        ? rawNoteIds.whereType<String>().toList(growable: false)
+        : const <String>[];
+
+    final legacySignatures = noteIds.isEmpty && data['notes'] is List
+        ? _extractLegacySignatures(data['notes'] as List<dynamic>)
+        : const <String>[];
+
     return ShareCodeSummary(
       code: (data['code'] as String?) ?? docId,
       ownerId: (data['ownerId'] as String?) ?? '',
@@ -419,6 +562,8 @@ class FirebaseShareCodeRepository implements ShareCodeRepository {
       isPublic: (data['isPublic'] as bool?) ?? false,
       noteCount: (data['noteCount'] as num?)?.toInt() ?? 0,
       createdAt: createdAt,
+      noteIds: noteIds,
+      legacyContentSignatures: legacySignatures,
     );
   }
 

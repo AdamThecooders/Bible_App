@@ -33,9 +33,11 @@ class VerseLinkTextEditingController extends TextEditingController {
   final List<BibleBook> books;
   List<VerseAnchor> _anchors;
 
-  void updateAnchors(List<VerseAnchor> anchors) {
+  void updateAnchors(List<VerseAnchor> anchors, {bool notify = true}) {
     _anchors = List<VerseAnchor>.from(anchors);
-    notifyListeners();
+    if (notify) {
+      notifyListeners();
+    }
   }
 
   @override
@@ -100,6 +102,9 @@ class VerseLinkTextEditingController extends TextEditingController {
     ranges.sort((a, b) => a.start.compareTo(b.start));
 
     for (final r in ranges) {
+      if (r.start < cursor || r.end > fullText.length || r.start > r.end) {
+        continue;
+      }
       if (r.start > cursor) {
         spans.add(TextSpan(text: fullText.substring(cursor, r.start)));
       }

@@ -20,10 +20,12 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
   final _titleController = TextEditingController();
   final Set<String> _selectedIds = {};
   List<NoteWithAnchors>? _notes;
+  List<ShareCodeSummary> _existingCodes = const [];
   bool _isPublic = false;
   bool _loadingNotes = true;
   bool _generating = false;
   ShareCodeSummary? _generated;
+  bool _viewingExisting = false;
   String? _error;
 
   @override
@@ -39,22 +41,55 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
   }
 
   Future<void> _loadNotes() async {
-    final notes = await ref.read(appDatabaseProvider).getAllActiveNotes();
+    final session = ref.read(authSessionProvider);
+    final notesFuture = ref.read(appDatabaseProvider).getAllActiveNotes();
+    final codesFuture = session == null
+        ? Future.value(const <ShareCodeSummary>[])
+        : ref
+            .read(shareCodeRepositoryProvider)
+            .listMyCodes(session.userId)
+            .catchError((_) => const <ShareCodeSummary>[]);
+
+    final notes = await notesFuture;
+    final codes = await codesFuture;
     if (!mounted) return;
     setState(() {
       _notes = notes;
+      _existingCodes = codes;
+      _selectedIds.removeWhere(
+        (id) => notes.every((n) => n.note.id != id) ||
+            _existingPackFor(notes.firstWhere((n) => n.note.id == id)) != null,
+      );
       _loadingNotes = false;
     });
+  }
+
+  ShareCodeSummary? _existingPackFor(NoteWithAnchors item) {
+    final sig = noteContentSignature(
+      title: item.note.title,
+      body: item.note.body,
+      category: item.note.category,
+    );
+    for (final pack in _existingCodes) {
+      if (pack.containsNote(item.note.id, contentSignature: sig)) {
+        return pack;
+      }
+    }
+    return null;
   }
 
   Future<void> _generate() async {
     final session = ref.read(authSessionProvider);
     if (session == null || _notes == null) return;
 
-    final selected =
-        _notes!.where((n) => _selectedIds.contains(n.note.id)).toList();
+    final selected = _notes!
+        .where(
+          (n) =>
+              _selectedIds.contains(n.note.id) && _existingPackFor(n) == null,
+        )
+        .toList();
     if (selected.isEmpty) {
-      setState(() => _error = 'Select at least one note to package.');
+      setState(() => _error = 'Select at least one unshared note to package.');
       return;
     }
 
@@ -69,17 +104,27 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
             notes: selected,
             title: _titleController.text.trim().isEmpty
                 ? (selected.length == 1
-                    ? selected.first.note.title
+                    ? (selected.first.note.title.trim().isEmpty
+                        ? 'Untitled Draft'
+                        : selected.first.note.title)
                     : 'Study Pack (${selected.length} notes)')
                 : _titleController.text.trim(),
             isPublic: _isPublic,
           );
       ref.invalidate(myShareCodesProvider);
-      if (mounted) setState(() => _generated = created);
+      if (mounted) {
+        setState(() {
+          _existingCodes = [created, ..._existingCodes];
+          _selectedIds.clear();
+          _generated = created;
+          _viewingExisting = false;
+        });
+      }
     } on ShareCodeException catch (e) {
-      setState(() => _error = e.message);
+      await _loadNotes();
+      if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Failed to generate code: $e');
+      if (mounted) setState(() => _error = 'Failed to generate code: $e');
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -113,6 +158,18 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (_viewingExisting) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Existing share code — each note can only have one share code. Manage or delete codes in Profile.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
         Card(
           color: theme.colorScheme.primaryContainer,
           child: Padding(
@@ -172,12 +229,19 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
         ),
         const SizedBox(height: 14),
         TextButton(
-          onPressed: () => setState(() {
-            _generated = null;
-            _selectedIds.clear();
-            _titleController.clear();
-          }),
-          child: const Text('Create Another Share Code'),
+          onPressed: () {
+            setState(() {
+              _generated = null;
+              _viewingExisting = false;
+              _selectedIds.clear();
+              _titleController.clear();
+              _error = null;
+            });
+            _loadNotes();
+          },
+          child: Text(
+            _viewingExisting ? 'Back to Notes' : 'Share Other Notes',
+          ),
         ),
       ],
     );
@@ -198,6 +262,8 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
       );
     }
 
+    final hasUnsharedNotes = notes.any((n) => _existingPackFor(n) == null);
+
     return Column(
       children: [
         Padding(
@@ -207,6 +273,7 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
             children: [
               TextField(
                 controller: _titleController,
+                enabled: hasUnsharedNotes,
                 decoration: const InputDecoration(
                   labelText: 'Pack Title (optional)',
                   hintText: 'e.g., Psalms of Comfort',
@@ -223,8 +290,20 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
                       : 'Private — only people with the exact code can import.',
                 ),
                 value: _isPublic,
-                onChanged: (v) => setState(() => _isPublic = v),
+                onChanged: hasUnsharedNotes
+                    ? (v) => setState(() => _isPublic = v)
+                    : null,
               ),
+              if (!hasUnsharedNotes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Every note already has a share code. Tap a note below to view or copy its code, or manage codes in Profile.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -234,10 +313,45 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
             itemCount: notes.length,
             itemBuilder: (context, index) {
               final item = notes[index];
+              final existingPack = _existingPackFor(item);
+              if (existingPack != null) {
+                final displayTitle = item.note.title.trim().isEmpty
+                    ? 'Untitled Draft'
+                    : item.note.title;
+                return ListTile(
+                  leading: Icon(
+                    Icons.qr_code_2,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: Text(displayTitle),
+                  subtitle: Text(
+                    'Code: ${existingPack.code} • ${existingPack.isPublic ? "Public" : "Private"}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => setState(() {
+                      _generated = existingPack;
+                      _viewingExisting = true;
+                      _error = null;
+                    }),
+                    child: const Text('View Code'),
+                  ),
+                  onTap: () => setState(() {
+                    _generated = existingPack;
+                    _viewingExisting = true;
+                    _error = null;
+                  }),
+                );
+              }
+
               final checked = _selectedIds.contains(item.note.id);
+              final displayTitle = item.note.title.trim().isEmpty
+                  ? 'Untitled Draft'
+                  : item.note.title;
               return CheckboxListTile(
                 value: checked,
-                title: Text(item.note.title),
+                title: Text(displayTitle),
                 subtitle: Text(
                   item.anchors.isEmpty
                       ? item.note.category
@@ -276,7 +390,7 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
                       ? 'Generating...'
                       : 'Generate Share Code (${_selectedIds.length})',
                 ),
-                onPressed: _generating ? null : _generate,
+                onPressed: (_generating || !hasUnsharedNotes) ? null : _generate,
               ),
             ),
           ),

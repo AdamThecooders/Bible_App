@@ -11,6 +11,8 @@ class BibleSearchState {
   const BibleSearchState({
     this.query = '',
     this.testament = TestamentFilter.all,
+    this.selectedBook,
+    this.selectedChapter,
     this.exactPhrase = false,
     this.parsedReference,
     this.results = const [],
@@ -19,31 +21,12 @@ class BibleSearchState {
 
   final String query;
   final TestamentFilter testament;
+  final BibleBook? selectedBook;
+  final int? selectedChapter;
   final bool exactPhrase;
   final VerseAnchor? parsedReference;
   final List<BibleSearchResult> results;
   final int elapsedMs;
-
-  BibleSearchState copyWith({
-    String? query,
-    TestamentFilter? testament,
-    bool? exactPhrase,
-    VerseAnchor? parsedReference,
-    bool clearParsedReference = false,
-    List<BibleSearchResult>? results,
-    int? elapsedMs,
-  }) {
-    return BibleSearchState(
-      query: query ?? this.query,
-      testament: testament ?? this.testament,
-      exactPhrase: exactPhrase ?? this.exactPhrase,
-      parsedReference: clearParsedReference
-          ? null
-          : (parsedReference ?? this.parsedReference),
-      results: results ?? this.results,
-      elapsedMs: elapsedMs ?? this.elapsedMs,
-    );
-  }
 }
 
 class BibleSearchController extends StateNotifier<BibleSearchState> {
@@ -66,18 +49,59 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
     return _db.getBooks(testament: code, alphabetical: alphabetical);
   }
 
+  BibleBook? getBookById(int bookId) => _db.getBookById(bookId);
+
+  List<BibleVerse> getChapterVerses(int bookId, int chapter) =>
+      _db.getChapterVerses(bookId, chapter);
+
   void updateQuery(String query) {
     _runSearch(
       query: query,
       testament: state.testament,
+      selectedBook: state.selectedBook,
+      selectedChapter: state.selectedChapter,
       exactPhrase: state.exactPhrase,
     );
   }
 
   void setTestamentFilter(TestamentFilter filter) {
+    // Clear book/chapter scope if it conflicts with the newly chosen testament.
+    var book = state.selectedBook;
+    var chapter = state.selectedChapter;
+    if (book != null) {
+      if ((filter == TestamentFilter.ot && book.testament != 'OT') ||
+          (filter == TestamentFilter.nt && book.testament != 'NT')) {
+        book = null;
+        chapter = null;
+      }
+    }
     _runSearch(
       query: state.query,
       testament: filter,
+      selectedBook: book,
+      selectedChapter: chapter,
+      exactPhrase: state.exactPhrase,
+    );
+  }
+
+  void setBookFilter(BibleBook? book) {
+    _runSearch(
+      query: state.query,
+      testament: book == null
+          ? state.testament
+          : (book.testament == 'NT' ? TestamentFilter.nt : TestamentFilter.ot),
+      selectedBook: book,
+      selectedChapter: null,
+      exactPhrase: state.exactPhrase,
+    );
+  }
+
+  void setChapterFilter(int? chapter) {
+    _runSearch(
+      query: state.query,
+      testament: state.testament,
+      selectedBook: state.selectedBook,
+      selectedChapter: state.selectedBook == null ? null : chapter,
       exactPhrase: state.exactPhrase,
     );
   }
@@ -86,6 +110,8 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
     _runSearch(
       query: state.query,
       testament: state.testament,
+      selectedBook: state.selectedBook,
+      selectedChapter: state.selectedChapter,
       exactPhrase: exact,
     );
   }
@@ -93,6 +119,8 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
   void clear() {
     state = BibleSearchState(
       testament: state.testament,
+      selectedBook: state.selectedBook,
+      selectedChapter: state.selectedChapter,
       exactPhrase: state.exactPhrase,
     );
   }
@@ -100,6 +128,8 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
   void _runSearch({
     required String query,
     required TestamentFilter testament,
+    required BibleBook? selectedBook,
+    required int? selectedChapter,
     required bool exactPhrase,
   }) {
     final trimmed = query.trim();
@@ -107,6 +137,8 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
       state = BibleSearchState(
         query: query,
         testament: testament,
+        selectedBook: selectedBook,
+        selectedChapter: selectedChapter,
         exactPhrase: exactPhrase,
       );
       return;
@@ -122,7 +154,9 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
 
     final hits = _db.searchVerses(
       trimmed,
-      testament: testamentCode,
+      testament: selectedBook == null ? testamentCode : null,
+      bookId: selectedBook?.id,
+      chapter: selectedChapter,
       exactPhrase: exactPhrase,
       limit: 100,
     );
@@ -131,6 +165,8 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
     state = BibleSearchState(
       query: query,
       testament: testament,
+      selectedBook: selectedBook,
+      selectedChapter: selectedChapter,
       exactPhrase: exactPhrase,
       parsedReference: parsed,
       results: hits,

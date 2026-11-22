@@ -149,6 +149,21 @@ class MockMessages extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Offline verse bookmarks that can link directly to Study Notes (and back to the KJV Reader).
+class VerseBookmarks extends Table {
+  TextColumn get id => text()(); // '${bookId}_${chapter}_${verseStart}'
+  IntColumn get bookId => integer()();
+  TextColumn get bookName => text()();
+  IntColumn get chapter => integer()();
+  IntColumn get verseStart => integer()();
+  IntColumn get verseEnd => integer().nullable()();
+  TextColumn get noteId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class NoteWithAnchors {
   const NoteWithAnchors({
     required this.note,
@@ -157,6 +172,24 @@ class NoteWithAnchors {
 
   final Note note;
   final List<VerseAnchor> anchors;
+}
+
+class BookmarkWithNotes {
+  const BookmarkWithNotes({
+    required this.bookmark,
+    required this.linkedNotes,
+  });
+
+  final VerseBookmark bookmark;
+  final List<NoteWithAnchors> linkedNotes;
+
+  VerseAnchor get anchor => VerseAnchor(
+        bookId: bookmark.bookId,
+        bookName: bookmark.bookName,
+        chapter: bookmark.chapter,
+        verseStart: bookmark.verseStart,
+        verseEnd: bookmark.verseEnd,
+      );
 }
 
 class SharedNoteDraft {
@@ -184,6 +217,7 @@ class SharedNoteDraft {
     MockFriendships,
     MockConversations,
     MockMessages,
+    VerseBookmarks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -204,7 +238,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -221,6 +255,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(mockFriendships);
             await m.createTable(mockConversations);
             await m.createTable(mockMessages);
+          }
+          if (from < 4) {
+            await m.createTable(verseBookmarks);
           }
         },
         beforeOpen: (details) async {
@@ -532,6 +569,144 @@ class AppDatabase extends _$AppDatabase {
       (select(pendingSyncQueue)
             ..orderBy([(q) => OrderingTerm.asc(q.queuedAt)]))
           .get();
+
+  // ---------------------------------------------------------------------------
+  // Offline Verse Bookmarks with Bidirectional Note Links
+  // ---------------------------------------------------------------------------
+
+  static String bookmarkIdFor(int bookId, int chapter, int verseStart) =>
+      '${bookId}_${chapter}_$verseStart';
+
+  Future<VerseBookmark> upsertBookmark({
+    required VerseAnchor anchor,
+    String? noteId,
+  }) async {
+    final id = bookmarkIdFor(anchor.bookId, anchor.chapter, anchor.verseStart);
+    final nowUtc = DateTime.now().toUtc();
+    final existing = await (select(verseBookmarks)..where((b) => b.id.equals(id)))
+        .getSingleOrNull();
+
+    if (existing == null) {
+      await into(verseBookmarks).insert(
+        VerseBookmarksCompanion.insert(
+          id: id,
+          bookId: anchor.bookId,
+          bookName: anchor.bookName,
+          chapter: anchor.chapter,
+          verseStart: anchor.verseStart,
+          verseEnd: Value(anchor.verseEnd),
+          noteId: Value(noteId),
+          createdAt: nowUtc,
+        ),
+      );
+    } else if (noteId != null && existing.noteId != noteId) {
+      await (update(verseBookmarks)..where((b) => b.id.equals(id))).write(
+        VerseBookmarksCompanion(noteId: Value(noteId)),
+      );
+    }
+
+    return (select(verseBookmarks)..where((b) => b.id.equals(id))).getSingle();
+  }
+
+  Future<void> linkBookmarkToNote({
+    required String bookmarkId,
+    required String noteId,
+  }) async {
+    await (update(verseBookmarks)..where((b) => b.id.equals(bookmarkId))).write(
+      VerseBookmarksCompanion(noteId: Value(noteId)),
+    );
+  }
+
+  Future<void> removeBookmark(String bookmarkId) async {
+    await (delete(verseBookmarks)..where((b) => b.id.equals(bookmarkId))).go();
+  }
+
+  Stream<List<VerseBookmark>> watchChapterBookmarks(int bookId, int chapter) {
+    return (select(verseBookmarks)
+          ..where((b) => b.bookId.equals(bookId) & b.chapter.equals(chapter))
+          ..orderBy([(b) => OrderingTerm.asc(b.verseStart)]))
+        .watch();
+  }
+
+  /// Watches every active bookmark paired with all active Study Notes linked to it
+  /// (either via direct `bookmark.noteId` or via a matching `NoteVerseAnchors` entry).
+  Stream<List<BookmarkWithNotes>> watchAllBookmarksWithNotes() {
+    // Re-evaluate whenever bookmarks, notes, or anchors change by watching notes
+    // and bookmarks via custom table-aware query trigger.
+    return customSelect(
+      'SELECT id FROM verse_bookmarks ORDER BY created_at DESC',
+      readsFrom: {verseBookmarks, notes, noteVerseAnchors},
+    ).watch().asyncMap((_) async {
+      final rows = await (select(verseBookmarks)
+            ..orderBy([(b) => OrderingTerm.desc(b.createdAt)]))
+          .get();
+      if (rows.isEmpty) return const <BookmarkWithNotes>[];
+
+      final allNotes = await getAllActiveNotes();
+      return rows.map((b) {
+        final matching = <NoteWithAnchors>[];
+        final seenIds = <String>{};
+        for (final n in allNotes) {
+          final isDirect = b.noteId != null && n.note.id == b.noteId;
+          final hasAnchor = n.anchors.any((a) {
+            if (a.bookId != b.bookId || a.chapter != b.chapter) return false;
+            if (a.verseStart == 0) return false;
+            final end = a.verseEnd ?? a.verseStart;
+            return b.verseStart >= a.verseStart && b.verseStart <= end;
+          });
+          if ((isDirect || hasAnchor) && seenIds.add(n.note.id)) {
+            matching.add(n);
+          }
+        }
+        return BookmarkWithNotes(bookmark: b, linkedNotes: matching);
+      }).toList(growable: false);
+    });
+  }
+
+  /// Watches a map of `verseNumber -> List<NoteWithAnchors>` for a given chapter
+  /// so the Bible Reader can show clickable Note badges inline on verses.
+  Stream<Map<int, List<NoteWithAnchors>>> watchChapterLinkedNotes(
+    int bookId,
+    int chapter,
+  ) {
+    return customSelect(
+      'SELECT 1',
+      readsFrom: {notes, noteVerseAnchors, verseBookmarks},
+    ).watch().asyncMap((_) async {
+      final allNotes = await getAllActiveNotes();
+      final chapterBookmarks = await (select(verseBookmarks)
+            ..where(
+              (b) => b.bookId.equals(bookId) & b.chapter.equals(chapter),
+            ))
+          .get();
+
+      final byVerse = <int, List<NoteWithAnchors>>{};
+      void attach(int verse, NoteWithAnchors note) {
+        final list = byVerse.putIfAbsent(verse, () => []);
+        if (!list.any((existing) => existing.note.id == note.note.id)) {
+          list.add(note);
+        }
+      }
+
+      for (final n in allNotes) {
+        for (final a in n.anchors) {
+          if (a.bookId != bookId || a.chapter != chapter || a.verseStart <= 0) {
+            continue;
+          }
+          final end = a.verseEnd ?? a.verseStart;
+          for (var v = a.verseStart; v <= end; v++) {
+            attach(v, n);
+          }
+        }
+        for (final b in chapterBookmarks) {
+          if (b.noteId != null && b.noteId == n.note.id) {
+            attach(b.verseStart, n);
+          }
+        }
+      }
+      return byVerse;
+    });
+  }
 
   Future<Map<String, List<VerseAnchor>>> _loadAnchorsForNotes(
     List<String> noteIds,

@@ -4926,6 +4926,518 @@ class MockMessagesCompanion extends UpdateCompanion<MockMessage> {
   }
 }
 
+class $VerseBookmarksTable extends VerseBookmarks
+    with TableInfo<$VerseBookmarksTable, VerseBookmark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VerseBookmarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<int> bookId = GeneratedColumn<int>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookNameMeta = const VerificationMeta(
+    'bookName',
+  );
+  @override
+  late final GeneratedColumn<String> bookName = GeneratedColumn<String>(
+    'book_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _chapterMeta = const VerificationMeta(
+    'chapter',
+  );
+  @override
+  late final GeneratedColumn<int> chapter = GeneratedColumn<int>(
+    'chapter',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _verseStartMeta = const VerificationMeta(
+    'verseStart',
+  );
+  @override
+  late final GeneratedColumn<int> verseStart = GeneratedColumn<int>(
+    'verse_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _verseEndMeta = const VerificationMeta(
+    'verseEnd',
+  );
+  @override
+  late final GeneratedColumn<int> verseEnd = GeneratedColumn<int>(
+    'verse_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<String> noteId = GeneratedColumn<String>(
+    'note_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookId,
+    bookName,
+    chapter,
+    verseStart,
+    verseEnd,
+    noteId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'verse_bookmarks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VerseBookmark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('book_name')) {
+      context.handle(
+        _bookNameMeta,
+        bookName.isAcceptableOrUnknown(data['book_name']!, _bookNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookNameMeta);
+    }
+    if (data.containsKey('chapter')) {
+      context.handle(
+        _chapterMeta,
+        chapter.isAcceptableOrUnknown(data['chapter']!, _chapterMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chapterMeta);
+    }
+    if (data.containsKey('verse_start')) {
+      context.handle(
+        _verseStartMeta,
+        verseStart.isAcceptableOrUnknown(data['verse_start']!, _verseStartMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_verseStartMeta);
+    }
+    if (data.containsKey('verse_end')) {
+      context.handle(
+        _verseEndMeta,
+        verseEnd.isAcceptableOrUnknown(data['verse_end']!, _verseEndMeta),
+      );
+    }
+    if (data.containsKey('note_id')) {
+      context.handle(
+        _noteIdMeta,
+        noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  VerseBookmark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VerseBookmark(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}book_id'],
+      )!,
+      bookName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_name'],
+      )!,
+      chapter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter'],
+      )!,
+      verseStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}verse_start'],
+      )!,
+      verseEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}verse_end'],
+      ),
+      noteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $VerseBookmarksTable createAlias(String alias) {
+    return $VerseBookmarksTable(attachedDatabase, alias);
+  }
+}
+
+class VerseBookmark extends DataClass implements Insertable<VerseBookmark> {
+  final String id;
+  final int bookId;
+  final String bookName;
+  final int chapter;
+  final int verseStart;
+  final int? verseEnd;
+  final String? noteId;
+  final DateTime createdAt;
+  const VerseBookmark({
+    required this.id,
+    required this.bookId,
+    required this.bookName,
+    required this.chapter,
+    required this.verseStart,
+    this.verseEnd,
+    this.noteId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['book_id'] = Variable<int>(bookId);
+    map['book_name'] = Variable<String>(bookName);
+    map['chapter'] = Variable<int>(chapter);
+    map['verse_start'] = Variable<int>(verseStart);
+    if (!nullToAbsent || verseEnd != null) {
+      map['verse_end'] = Variable<int>(verseEnd);
+    }
+    if (!nullToAbsent || noteId != null) {
+      map['note_id'] = Variable<String>(noteId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  VerseBookmarksCompanion toCompanion(bool nullToAbsent) {
+    return VerseBookmarksCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      bookName: Value(bookName),
+      chapter: Value(chapter),
+      verseStart: Value(verseStart),
+      verseEnd: verseEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verseEnd),
+      noteId: noteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(noteId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory VerseBookmark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VerseBookmark(
+      id: serializer.fromJson<String>(json['id']),
+      bookId: serializer.fromJson<int>(json['bookId']),
+      bookName: serializer.fromJson<String>(json['bookName']),
+      chapter: serializer.fromJson<int>(json['chapter']),
+      verseStart: serializer.fromJson<int>(json['verseStart']),
+      verseEnd: serializer.fromJson<int?>(json['verseEnd']),
+      noteId: serializer.fromJson<String?>(json['noteId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bookId': serializer.toJson<int>(bookId),
+      'bookName': serializer.toJson<String>(bookName),
+      'chapter': serializer.toJson<int>(chapter),
+      'verseStart': serializer.toJson<int>(verseStart),
+      'verseEnd': serializer.toJson<int?>(verseEnd),
+      'noteId': serializer.toJson<String?>(noteId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  VerseBookmark copyWith({
+    String? id,
+    int? bookId,
+    String? bookName,
+    int? chapter,
+    int? verseStart,
+    Value<int?> verseEnd = const Value.absent(),
+    Value<String?> noteId = const Value.absent(),
+    DateTime? createdAt,
+  }) => VerseBookmark(
+    id: id ?? this.id,
+    bookId: bookId ?? this.bookId,
+    bookName: bookName ?? this.bookName,
+    chapter: chapter ?? this.chapter,
+    verseStart: verseStart ?? this.verseStart,
+    verseEnd: verseEnd.present ? verseEnd.value : this.verseEnd,
+    noteId: noteId.present ? noteId.value : this.noteId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  VerseBookmark copyWithCompanion(VerseBookmarksCompanion data) {
+    return VerseBookmark(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      bookName: data.bookName.present ? data.bookName.value : this.bookName,
+      chapter: data.chapter.present ? data.chapter.value : this.chapter,
+      verseStart: data.verseStart.present
+          ? data.verseStart.value
+          : this.verseStart,
+      verseEnd: data.verseEnd.present ? data.verseEnd.value : this.verseEnd,
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VerseBookmark(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookName: $bookName, ')
+          ..write('chapter: $chapter, ')
+          ..write('verseStart: $verseStart, ')
+          ..write('verseEnd: $verseEnd, ')
+          ..write('noteId: $noteId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    bookId,
+    bookName,
+    chapter,
+    verseStart,
+    verseEnd,
+    noteId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VerseBookmark &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.bookName == this.bookName &&
+          other.chapter == this.chapter &&
+          other.verseStart == this.verseStart &&
+          other.verseEnd == this.verseEnd &&
+          other.noteId == this.noteId &&
+          other.createdAt == this.createdAt);
+}
+
+class VerseBookmarksCompanion extends UpdateCompanion<VerseBookmark> {
+  final Value<String> id;
+  final Value<int> bookId;
+  final Value<String> bookName;
+  final Value<int> chapter;
+  final Value<int> verseStart;
+  final Value<int?> verseEnd;
+  final Value<String?> noteId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const VerseBookmarksCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.bookName = const Value.absent(),
+    this.chapter = const Value.absent(),
+    this.verseStart = const Value.absent(),
+    this.verseEnd = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VerseBookmarksCompanion.insert({
+    required String id,
+    required int bookId,
+    required String bookName,
+    required int chapter,
+    required int verseStart,
+    this.verseEnd = const Value.absent(),
+    this.noteId = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       bookId = Value(bookId),
+       bookName = Value(bookName),
+       chapter = Value(chapter),
+       verseStart = Value(verseStart),
+       createdAt = Value(createdAt);
+  static Insertable<VerseBookmark> custom({
+    Expression<String>? id,
+    Expression<int>? bookId,
+    Expression<String>? bookName,
+    Expression<int>? chapter,
+    Expression<int>? verseStart,
+    Expression<int>? verseEnd,
+    Expression<String>? noteId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (bookName != null) 'book_name': bookName,
+      if (chapter != null) 'chapter': chapter,
+      if (verseStart != null) 'verse_start': verseStart,
+      if (verseEnd != null) 'verse_end': verseEnd,
+      if (noteId != null) 'note_id': noteId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VerseBookmarksCompanion copyWith({
+    Value<String>? id,
+    Value<int>? bookId,
+    Value<String>? bookName,
+    Value<int>? chapter,
+    Value<int>? verseStart,
+    Value<int?>? verseEnd,
+    Value<String?>? noteId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return VerseBookmarksCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      bookName: bookName ?? this.bookName,
+      chapter: chapter ?? this.chapter,
+      verseStart: verseStart ?? this.verseStart,
+      verseEnd: verseEnd ?? this.verseEnd,
+      noteId: noteId ?? this.noteId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<int>(bookId.value);
+    }
+    if (bookName.present) {
+      map['book_name'] = Variable<String>(bookName.value);
+    }
+    if (chapter.present) {
+      map['chapter'] = Variable<int>(chapter.value);
+    }
+    if (verseStart.present) {
+      map['verse_start'] = Variable<int>(verseStart.value);
+    }
+    if (verseEnd.present) {
+      map['verse_end'] = Variable<int>(verseEnd.value);
+    }
+    if (noteId.present) {
+      map['note_id'] = Variable<String>(noteId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VerseBookmarksCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookName: $bookName, ')
+          ..write('chapter: $chapter, ')
+          ..write('verseStart: $verseStart, ')
+          ..write('verseEnd: $verseEnd, ')
+          ..write('noteId: $noteId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4947,6 +5459,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MockConversationsTable mockConversations =
       $MockConversationsTable(this);
   late final $MockMessagesTable mockMessages = $MockMessagesTable(this);
+  late final $VerseBookmarksTable verseBookmarks = $VerseBookmarksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4961,6 +5474,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mockFriendships,
     mockConversations,
     mockMessages,
+    verseBookmarks,
   ];
 }
 
@@ -7452,6 +7966,267 @@ typedef $$MockMessagesTableProcessedTableManager =
       MockMessage,
       PrefetchHooks Function()
     >;
+typedef $$VerseBookmarksTableCreateCompanionBuilder =
+    VerseBookmarksCompanion Function({
+      required String id,
+      required int bookId,
+      required String bookName,
+      required int chapter,
+      required int verseStart,
+      Value<int?> verseEnd,
+      Value<String?> noteId,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$VerseBookmarksTableUpdateCompanionBuilder =
+    VerseBookmarksCompanion Function({
+      Value<String> id,
+      Value<int> bookId,
+      Value<String> bookName,
+      Value<int> chapter,
+      Value<int> verseStart,
+      Value<int?> verseEnd,
+      Value<String?> noteId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$VerseBookmarksTableFilterComposer
+    extends Composer<_$AppDatabase, $VerseBookmarksTable> {
+  $$VerseBookmarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookName => $composableBuilder(
+    column: $table.bookName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chapter => $composableBuilder(
+    column: $table.chapter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get verseEnd => $composableBuilder(
+    column: $table.verseEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VerseBookmarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $VerseBookmarksTable> {
+  $$VerseBookmarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookName => $composableBuilder(
+    column: $table.bookName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get chapter => $composableBuilder(
+    column: $table.chapter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get verseEnd => $composableBuilder(
+    column: $table.verseEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VerseBookmarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VerseBookmarksTable> {
+  $$VerseBookmarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get bookId =>
+      $composableBuilder(column: $table.bookId, builder: (column) => column);
+
+  GeneratedColumn<String> get bookName =>
+      $composableBuilder(column: $table.bookName, builder: (column) => column);
+
+  GeneratedColumn<int> get chapter =>
+      $composableBuilder(column: $table.chapter, builder: (column) => column);
+
+  GeneratedColumn<int> get verseStart => $composableBuilder(
+    column: $table.verseStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get verseEnd =>
+      $composableBuilder(column: $table.verseEnd, builder: (column) => column);
+
+  GeneratedColumn<String> get noteId =>
+      $composableBuilder(column: $table.noteId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$VerseBookmarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VerseBookmarksTable,
+          VerseBookmark,
+          $$VerseBookmarksTableFilterComposer,
+          $$VerseBookmarksTableOrderingComposer,
+          $$VerseBookmarksTableAnnotationComposer,
+          $$VerseBookmarksTableCreateCompanionBuilder,
+          $$VerseBookmarksTableUpdateCompanionBuilder,
+          (
+            VerseBookmark,
+            BaseReferences<_$AppDatabase, $VerseBookmarksTable, VerseBookmark>,
+          ),
+          VerseBookmark,
+          PrefetchHooks Function()
+        > {
+  $$VerseBookmarksTableTableManager(
+    _$AppDatabase db,
+    $VerseBookmarksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VerseBookmarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VerseBookmarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VerseBookmarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> bookId = const Value.absent(),
+                Value<String> bookName = const Value.absent(),
+                Value<int> chapter = const Value.absent(),
+                Value<int> verseStart = const Value.absent(),
+                Value<int?> verseEnd = const Value.absent(),
+                Value<String?> noteId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VerseBookmarksCompanion(
+                id: id,
+                bookId: bookId,
+                bookName: bookName,
+                chapter: chapter,
+                verseStart: verseStart,
+                verseEnd: verseEnd,
+                noteId: noteId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int bookId,
+                required String bookName,
+                required int chapter,
+                required int verseStart,
+                Value<int?> verseEnd = const Value.absent(),
+                Value<String?> noteId = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => VerseBookmarksCompanion.insert(
+                id: id,
+                bookId: bookId,
+                bookName: bookName,
+                chapter: chapter,
+                verseStart: verseStart,
+                verseEnd: verseEnd,
+                noteId: noteId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VerseBookmarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VerseBookmarksTable,
+      VerseBookmark,
+      $$VerseBookmarksTableFilterComposer,
+      $$VerseBookmarksTableOrderingComposer,
+      $$VerseBookmarksTableAnnotationComposer,
+      $$VerseBookmarksTableCreateCompanionBuilder,
+      $$VerseBookmarksTableUpdateCompanionBuilder,
+      (
+        VerseBookmark,
+        BaseReferences<_$AppDatabase, $VerseBookmarksTable, VerseBookmark>,
+      ),
+      VerseBookmark,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7474,4 +8249,6 @@ class $AppDatabaseManager {
       $$MockConversationsTableTableManager(_db, _db.mockConversations);
   $$MockMessagesTableTableManager get mockMessages =>
       $$MockMessagesTableTableManager(_db, _db.mockMessages);
+  $$VerseBookmarksTableTableManager get verseBookmarks =>
+      $$VerseBookmarksTableTableManager(_db, _db.verseBookmarks);
 }

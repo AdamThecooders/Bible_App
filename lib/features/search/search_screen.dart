@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../bible_reader/bible_reader_controller.dart';
 import 'bible_search_controller.dart';
@@ -32,12 +33,47 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  Future<void> _pickBookFilter(BibleSearchController controller) async {
+    final anchor = await ScripturePickerSheet.show(
+      context,
+      initialStep: ScripturePickerStep.book,
+      selectBookOnly: true,
+      title: 'Filter by Book',
+    );
+    if (anchor == null) return;
+    final book = controller.getBookById(anchor.bookId);
+    if (book != null) {
+      controller.setBookFilter(book);
+    }
+  }
+
+  Future<void> _pickChapterFilter(
+    BibleSearchController controller,
+    BibleBook book,
+  ) async {
+    final anchor = await ScripturePickerSheet.show(
+      context,
+      initialBookId: book.id,
+      initialStep: ScripturePickerStep.chapter,
+      selectChapterOnly: true,
+      title: '${book.name} — Select Chapter',
+    );
+    if (anchor == null) return;
+    controller.setChapterFilter(anchor.chapter);
+  }
+
   @override
   Widget build(BuildContext context) {
     final searchState = ref.watch(bibleSearchControllerProvider);
     final controller = ref.read(bibleSearchControllerProvider.notifier);
     final theme = Theme.of(context);
     final hasQuery = searchState.query.trim().isNotEmpty;
+    final otPalette = TestamentPalette.of(context, isNewTestament: false);
+    final ntPalette = TestamentPalette.of(context, isNewTestament: true);
+    final selectedBook = searchState.selectedBook;
+    final selectedBookPalette = selectedBook != null
+        ? TestamentPalette.forTestamentCode(context, selectedBook.testament)
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -51,7 +87,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               controller: _textController,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Word, "exact phrase", or ref (e.g. John 3:16)',
+                hintText: selectedBook == null
+                    ? 'Word, "exact phrase", or ref (e.g. John 3:16)'
+                    : 'Search inside ${selectedBook.name}${searchState.selectedChapter != null ? ' ${searchState.selectedChapter}' : ''}...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: hasQuery
                     ? IconButton(
@@ -70,56 +108,145 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               onChanged: controller.updateQuery,
             ),
           ),
+          // Clickable Book & Chapter selector bar for targeted searching & quick browsing.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
               children: [
+                InputChip(
+                  avatar: Icon(
+                    Icons.menu_book_outlined,
+                    size: 16,
+                    color: selectedBookPalette?.onContainer,
+                  ),
+                  label: Text(
+                    selectedBook != null
+                        ? 'Book: ${selectedBook.name}'
+                        : 'Book: All',
+                    style: selectedBookPalette != null
+                        ? TextStyle(
+                            color: selectedBookPalette.onContainer,
+                            fontWeight: FontWeight.w600,
+                          )
+                        : null,
+                  ),
+                  selected: selectedBook != null,
+                  selectedColor: selectedBookPalette?.container,
+                  onPressed: () => _pickBookFilter(controller),
+                  onDeleted: selectedBook != null
+                      ? () => controller.setBookFilter(null)
+                      : null,
+                ),
+                if (selectedBook != null) ...[
+                  const SizedBox(width: 8),
+                  InputChip(
+                    avatar: Icon(
+                      Icons.tag,
+                      size: 16,
+                      color: selectedBookPalette?.onContainer,
+                    ),
+                    label: Text(
+                      searchState.selectedChapter != null
+                          ? 'Chapter ${searchState.selectedChapter}'
+                          : 'Chapter: All',
+                      style: TextStyle(
+                        color: selectedBookPalette?.onContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    selected: searchState.selectedChapter != null,
+                    selectedColor: selectedBookPalette?.container,
+                    onPressed: () =>
+                        _pickChapterFilter(controller, selectedBook),
+                    onDeleted: searchState.selectedChapter != null
+                        ? () => controller.setChapterFilter(null)
+                        : null,
+                  ),
+                ],
+                const SizedBox(width: 8),
                 FilterChip(
                   label: const Text('Exact phrase'),
                   selected: searchState.exactPhrase,
                   onSelected: controller.setExactPhrase,
                 ),
-                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
                 ChoiceChip(
                   label: const Text('All'),
-                  selected: (hasQuery ? searchState.testament : _browseTestament) ==
-                      TestamentFilter.all,
+                  selected:
+                      (hasQuery ? searchState.testament : _browseTestament) ==
+                          TestamentFilter.all,
                   onSelected: (_) {
                     if (hasQuery) {
                       controller.setTestamentFilter(TestamentFilter.all);
                     } else {
                       setState(() => _browseTestament = TestamentFilter.all);
+                      controller.setTestamentFilter(TestamentFilter.all);
                     }
                   },
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('Old Testament'),
-                  selected: (hasQuery ? searchState.testament : _browseTestament) ==
-                      TestamentFilter.ot,
+                  label: Text(
+                    'Old Testament',
+                    style: TextStyle(
+                      color: (hasQuery
+                                  ? searchState.testament
+                                  : _browseTestament) ==
+                              TestamentFilter.ot
+                          ? otPalette.onContainer
+                          : otPalette.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selectedColor: otPalette.container,
+                  selected:
+                      (hasQuery ? searchState.testament : _browseTestament) ==
+                          TestamentFilter.ot,
                   onSelected: (_) {
                     if (hasQuery) {
                       controller.setTestamentFilter(TestamentFilter.ot);
                     } else {
                       setState(() => _browseTestament = TestamentFilter.ot);
+                      controller.setTestamentFilter(TestamentFilter.ot);
                     }
                   },
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('New Testament'),
-                  selected: (hasQuery ? searchState.testament : _browseTestament) ==
-                      TestamentFilter.nt,
+                  label: Text(
+                    'New Testament',
+                    style: TextStyle(
+                      color: (hasQuery
+                                  ? searchState.testament
+                                  : _browseTestament) ==
+                              TestamentFilter.nt
+                          ? ntPalette.onContainer
+                          : ntPalette.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selectedColor: ntPalette.container,
+                  selected:
+                      (hasQuery ? searchState.testament : _browseTestament) ==
+                          TestamentFilter.nt,
                   onSelected: (_) {
                     if (hasQuery) {
                       controller.setTestamentFilter(TestamentFilter.nt);
                     } else {
                       setState(() => _browseTestament = TestamentFilter.nt);
+                      controller.setTestamentFilter(TestamentFilter.nt);
                     }
                   },
                 ),
-                if (!hasQuery) ...[
+                if (!hasQuery && selectedBook == null) ...[
                   const SizedBox(width: 8),
                   FilterChip(
                     avatar: Icon(
@@ -139,15 +266,118 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: hasQuery
-                ? _buildSearchResults(theme, searchState)
-                : _buildBookBrowser(controller),
+                ? _buildSearchResults(context, theme, searchState)
+                : selectedBook != null
+                    ? _buildScopedBookChapterBrowser(
+                        context,
+                        theme,
+                        controller,
+                        selectedBook,
+                        searchState.selectedChapter,
+                      )
+                    : _buildBookBrowser(context, controller),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSearchResults(ThemeData theme, BibleSearchState state) {
+  Widget _buildScopedBookChapterBrowser(
+    BuildContext context,
+    ThemeData theme,
+    BibleSearchController controller,
+    BibleBook book,
+    int? chapter,
+  ) {
+    final palette = TestamentPalette.forTestamentCode(context, book.testament);
+
+    if (chapter != null) {
+      final verses = controller.getChapterVerses(book.id, chapter);
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Card(
+            color: palette.container,
+            child: ListTile(
+              leading: Icon(Icons.menu_book, color: palette.onContainer),
+              title: Text(
+                'Open ${book.name} $chapter in Reader',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: palette.onContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              trailing: Icon(Icons.arrow_forward, color: palette.onContainer),
+              onTap: () => _jumpToAnchor(
+                VerseAnchor(
+                  bookId: book.id,
+                  bookName: book.name,
+                  chapter: chapter,
+                  verseStart: 0,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final v in verses)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                title: Text(
+                  '${book.name} $chapter:${v.verse}',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  v.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => _jumpToAnchor(
+                  VerseAnchor(
+                    bookId: book.id,
+                    bookName: book.name,
+                    chapter: chapter,
+                    verseStart: v.verse,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 5,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
+      itemCount: book.chapterCount,
+      itemBuilder: (context, index) {
+        final ch = index + 1;
+        return OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: palette.accent,
+            side: BorderSide(color: palette.accent.withValues(alpha: 0.45)),
+          ),
+          onPressed: () => controller.setChapterFilter(ch),
+          child: Text('$ch'),
+        );
+      },
+    );
+  }
+
+  Widget _buildSearchResults(
+    BuildContext context,
+    ThemeData theme,
+    BibleSearchState state,
+  ) {
     final parsedRef = state.parsedReference;
     final hits = state.results;
 
@@ -170,32 +400,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         if (parsedRef != null) ...[
-          Card(
-            color: theme.colorScheme.primaryContainer,
-            child: ListTile(
-              leading: Icon(
-                Icons.menu_book,
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
-              title: Text(
-                'Go to ${parsedRef.displayLabel}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onPrimaryContainer,
+          Builder(
+            builder: (context) {
+              final refPalette =
+                  TestamentPalette.forBookId(context, parsedRef.bookId);
+              return Card(
+                color: refPalette.container,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.menu_book,
+                    color: refPalette.onContainer,
+                  ),
+                  title: Text(
+                    'Go to ${parsedRef.displayLabel}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: refPalette.onContainer,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Direct reference match • Tap to open in Reader',
+                    style: TextStyle(color: refPalette.onContainer),
+                  ),
+                  trailing: Icon(
+                    Icons.arrow_forward,
+                    color: refPalette.onContainer,
+                  ),
+                  onTap: () => _jumpToAnchor(parsedRef),
                 ),
-              ),
-              subtitle: Text(
-                'Direct reference match • Tap to open in Reader',
-                style: TextStyle(
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-              ),
-              trailing: Icon(
-                Icons.arrow_forward,
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
-              onTap: () => _jumpToAnchor(parsedRef),
-            ),
+              );
+            },
           ),
           const SizedBox(height: 12),
         ],
@@ -210,32 +444,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
         for (final hit in hits)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              title: Text(
-                '${hit.bookName} ${hit.chapter}:${hit.verse}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary,
+          Builder(
+            builder: (context) {
+              final hitPalette =
+                  TestamentPalette.forBookId(context, hit.bookId);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text(
+                    '${hit.bookName} ${hit.chapter}:${hit.verse}',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: hitPalette.accent,
+                    ),
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      hit.text,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  onTap: () => _jumpToAnchor(hit.toAnchor()),
                 ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  hit.text,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              onTap: () => _jumpToAnchor(hit.toAnchor()),
-            ),
+              );
+            },
           ),
       ],
     );
   }
 
-  Widget _buildBookBrowser(BibleSearchController controller) {
+  Widget _buildBookBrowser(
+    BuildContext context,
+    BibleSearchController controller,
+  ) {
     final books = controller.getBooks(
       testament: _browseTestament,
       alphabetical: _alphabeticalBooks,
@@ -247,16 +490,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 4),
       itemBuilder: (context, index) {
         final book = books[index];
+        final palette = TestamentPalette.forTestamentCode(
+          context,
+          book.testament,
+        );
         return Card(
           child: ListTile(
             leading: CircleAvatar(
               radius: 16,
+              backgroundColor: palette.container,
               child: Text(
                 '${book.id}',
-                style: const TextStyle(fontSize: 12),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: palette.onContainer,
+                ),
               ),
             ),
-            title: Text(book.name),
+            title: Text(
+              book.name,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: book.testament == 'NT' ? palette.accent : null,
+              ),
+            ),
             subtitle: Text(
               '${book.testament} • ${book.chapterCount} chapters • ${book.verseCount} verses',
             ),
@@ -265,6 +523,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               final anchor = await ScripturePickerSheet.show(
                 context,
                 initialBookId: book.id,
+                initialStep: ScripturePickerStep.chapter,
                 title: book.name,
               );
               if (anchor != null) {

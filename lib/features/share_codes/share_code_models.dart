@@ -33,6 +33,13 @@ class SharedNoteItem {
   }
 }
 
+String noteContentSignature({
+  required String title,
+  required String body,
+  required String category,
+}) =>
+    '${title.trim()}\u0000${body.trim()}\u0000${category.trim()}';
+
 class ShareCodeSummary {
   const ShareCodeSummary({
     required this.code,
@@ -41,6 +48,8 @@ class ShareCodeSummary {
     required this.isPublic,
     required this.noteCount,
     required this.createdAt,
+    this.noteIds = const [],
+    this.legacyContentSignatures = const [],
   });
 
   final String code;
@@ -50,6 +59,22 @@ class ShareCodeSummary {
   final int noteCount;
   final DateTime createdAt;
 
+  /// Source note UUIDs included in this share code (enforces 1 share code per note).
+  final List<String> noteIds;
+
+  /// Content signatures used ONLY for legacy packs created before `noteIds` existed.
+  final List<String> legacyContentSignatures;
+
+  bool containsNote(String noteId, {String? contentSignature}) {
+    if (noteIds.contains(noteId)) return true;
+    if (noteIds.isEmpty &&
+        contentSignature != null &&
+        legacyContentSignatures.contains(contentSignature)) {
+      return true;
+    }
+    return false;
+  }
+
   ShareCodeSummary copyWith({bool? isPublic}) {
     return ShareCodeSummary(
       code: code,
@@ -58,6 +83,8 @@ class ShareCodeSummary {
       isPublic: isPublic ?? this.isPublic,
       noteCount: noteCount,
       createdAt: createdAt,
+      noteIds: noteIds,
+      legacyContentSignatures: legacyContentSignatures,
     );
   }
 }

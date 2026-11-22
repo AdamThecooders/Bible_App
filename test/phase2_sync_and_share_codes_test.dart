@@ -103,34 +103,71 @@ void main() {
       verseEnd: 3,
     );
 
-    final noteId = await db.upsertNote(
+    final noteId1 = await db.upsertNote(
       ownerId: 'user-a',
       title: 'Shepherd Notes',
       body: 'He leadeth me beside the still waters.',
       category: 'Devotional',
       anchors: const [ps23],
     );
-    final note = (await db.getNoteById(noteId))!;
+    final noteId2 = await db.upsertNote(
+      ownerId: 'user-a',
+      title: 'Private Shepherd Journal',
+      body: 'Personal reflections on Psalm 23.',
+      category: 'Devotional',
+      anchors: const [ps23],
+    );
+    final note1 = (await db.getNoteById(noteId1))!;
+    final note2 = (await db.getNoteById(noteId2))!;
 
     final publicPack = await shareRepo.generateCode(
       ownerId: 'user-a',
-      notes: [note],
+      notes: [note1],
       title: 'Public Psalms',
       isPublic: true,
     );
     final privatePack = await shareRepo.generateCode(
       ownerId: 'user-a',
-      notes: [note],
+      notes: [note2],
       title: 'Private Study',
       isPublic: false,
     );
 
     expect(publicPack.code, startsWith('KJV-'));
     expect(privatePack.code, startsWith('KJV-'));
+    expect(publicPack.noteIds, [note1.note.id]);
+    expect(privatePack.noteIds, [note2.note.id]);
+
+    // Enforces 1 share code per note: attempting to share note1 again fails.
+    await expectLater(
+      shareRepo.generateCode(
+        ownerId: 'user-a',
+        notes: [note1],
+        title: 'Duplicate Pack',
+        isPublic: false,
+      ),
+      throwsA(
+        isA<ShareCodeException>().having(
+          (e) => e.message,
+          'message',
+          contains(publicPack.code),
+        ),
+      ),
+    );
+
+    // Deleting a share code frees the note so it can be shared again.
+    await shareRepo.deleteCode(code: publicPack.code, ownerId: 'user-a');
+    final regenerated = await shareRepo.generateCode(
+      ownerId: 'user-a',
+      notes: [note1],
+      title: 'Public Psalms',
+      isPublic: true,
+    );
+    expect(regenerated.code, startsWith('KJV-'));
 
     // Rule 5: Public listing strictly excludes private packs.
     final publicList = await shareRepo.listPublicCodesByOwner('user-a');
-    expect(publicList.map((c) => c.code), [publicPack.code]);
+    expect(publicList.map((c) => c.code), [regenerated.code]);
 
     // Toggling visibility updates public listing immediately.
     await shareRepo.updateVisibility(
@@ -141,7 +178,7 @@ void main() {
     final updatedList = await shareRepo.listPublicCodesByOwner('user-a');
     expect(
       updatedList.map((c) => c.code).toSet(),
-      {publicPack.code, privatePack.code},
+      {regenerated.code, privatePack.code},
     );
 
     // Import private pack for User B -> preserves all verse anchors locally (Rule 4).

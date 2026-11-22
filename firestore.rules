@@ -65,10 +65,12 @@ rules_version = '2';
 //      - get: Any authenticated user knowing the exact {code} can fetch/preview.
 //      - list: Only packs where ownerId == auth.uid OR isPublic == true.
 //              Private packs of other users are strictly un-listable.
-//      - create: Authenticated owner only (ownerId == auth.uid).
+//      - create: Authenticated owner only (ownerId == auth.uid); noteIds is
+//                required on create to prevent duplicate share codes per note.
 //      - update: Authenticated owner only; ownerId, code, createdAt, notes,
-//                and noteCount are immutable (only title, isPublic, updatedAt
-//                may change).
+//                noteCount, and noteIds are immutable (only title, isPublic,
+//                updatedAt may change). Legacy packs without noteIds remain
+//                updatable for title/isPublic.
 //      - delete: Authenticated owner only.
 //    Fields:
 //      - code: string (required, must equal {code}, 4..32 chars, immutable)
@@ -76,6 +78,9 @@ rules_version = '2';
 //      - title: string (required, 1..120 chars after trim)
 //      - isPublic: bool (required)
 //      - noteCount: int (required, 1..100, must equal notes.size(), immutable)
+//      - noteIds: list<string> (required on create, optional on update for
+//                 legacy packs; 1..100 unique note UUIDs of 1..128 chars,
+//                 must equal noteCount, immutable)
 //      - notes: list (required, 1..100 SharedNoteItem maps, immutable)
 //      - createdAt: timestamp (required, immutable)
 //      - updatedAt: timestamp (required)
@@ -365,7 +370,7 @@ service cloud.firestore {
     }
 
     function isValidSharedNotePack(data, code) {
-      return hasOnlyAllowedFields(['code', 'ownerId', 'title', 'isPublic', 'noteCount', 'notes', 'createdAt', 'updatedAt']) &&
+      return hasOnlyAllowedFields(['code', 'ownerId', 'title', 'isPublic', 'noteCount', 'noteIds', 'notes', 'createdAt', 'updatedAt']) &&
         hasRequiredFields(['code', 'ownerId', 'title', 'isPublic', 'noteCount', 'notes', 'createdAt', 'updatedAt']) &&
         validStringLength(code, 4, 32) &&
         validStringLength(data.code, 4, 32) &&
@@ -376,6 +381,14 @@ service cloud.firestore {
         data.noteCount is int &&
         data.noteCount >= 1 &&
         data.noteCount <= 100 &&
+        (!('noteIds' in data) ||
+         (data.noteIds is list &&
+          data.noteIds.size() >= 1 &&
+          data.noteIds.size() <= 100 &&
+          data.noteIds.size() == data.noteCount &&
+          data.noteIds.toSet().size() == data.noteIds.size() &&
+          validStringLength(data.noteIds[0], 1, 128) &&
+          (data.noteIds.size() < 2 || validStringLength(data.noteIds[data.noteIds.size() - 1], 1, 128)))) &&
         data.notes is list &&
         data.notes.size() >= 1 &&
         data.notes.size() <= 100 &&
@@ -590,15 +603,20 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         uidUnchanged() &&
         request.resource.data.ownerId == request.auth.uid &&
+        ('noteIds' in request.resource.data) &&
         isValidSharedNotePack(request.resource.data, code);
       allow update: if isDocOwner() &&
         uidNotModified() &&
         isValidSharedNotePack(request.resource.data, code) &&
-        areImmutableFieldsUnchanged(['ownerId', 'code', 'createdAt', 'notes', 'noteCount']) &&
+        areImmutableFieldsUnchanged(['ownerId', 'code', 'createdAt', 'notes', 'noteCount', 'noteIds']) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'isPublic', 'updatedAt']) &&
         request.resource.data.ownerId == resource.data.ownerId &&
         request.resource.data.code == resource.data.code &&
-        request.resource.data.createdAt == resource.data.createdAt;
+        request.resource.data.createdAt == resource.data.createdAt &&
+        ((!('noteIds' in resource.data) && !('noteIds' in request.resource.data)) ||
+         (('noteIds' in resource.data) &&
+          ('noteIds' in request.resource.data) &&
+          request.resource.data.noteIds == resource.data.noteIds));
       allow delete: if isDocOwner();
     }
 

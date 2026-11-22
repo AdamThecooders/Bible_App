@@ -222,12 +222,37 @@ class _NoteCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      note.title,
+                      note.title.trim().isEmpty ? 'Untitled Draft' : note.title,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        fontStyle: note.title.trim().isEmpty
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                        color: note.title.trim().isEmpty
+                            ? theme.colorScheme.onSurfaceVariant
+                            : null,
                       ),
                     ),
                   ),
+                  if (note.title.trim().isEmpty) ...[
+                    Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Draft',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (note.isImported) ...[
                     Container(
                       margin: const EdgeInsets.only(right: 6),

@@ -1,6 +1,6 @@
 # Project Progress & Handoff
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-22
 **Resume with:** "Use the handoff skill and continue development."
 
 ## Status
@@ -44,10 +44,12 @@
   - **Module 8 (`lib/features/friends/`):** Created `friends_models.dart`, `friends_repository.dart` (`FirebaseFriendsRepository` + `MockFriendsRepository`), `friends_tab.dart` (search by name/exact email, incoming/outgoing requests, friends directory, blocked list), and `friend_profile_screen.dart` (non-PII profile, DM shortcut, Rule 5 Public-only code browser with Preview & One-Tap Offline Import).
   - **Module 9 (`lib/features/chat/`):** Created `chat_models.dart`, `chat_repository.dart` (`FirebaseChatRepository` + `MockChatRepository`), `chats_tab.dart` (real-time list with unread indicators, New DM sheet, New Group button), `create_group_chat_screen.dart`, and `chat_room_screen.dart` (real-time reversed stream, Sent/Delivered/Seen indicators, Group Info/Add/Rename/Leave, `+` in-chat clickable KJV Verse cards with offline snippets & Reader redirect, and clickable Note Share Code cards).
   - **Routing & Social Hub:** Upgraded `SocialHubScreen` to 3 tabs (`Chats | Friends | Codes` with badges) and added `/friends` & `/chat` to Auth Gate + routes `/friends/:uid`, `/chat/new-group`, `/chat/:conversationId` in `app_router.dart`.
-- **Verification (2026-11-21):**
+- **Verification & Distribution (2026-11-21 / 2026-11-22):**
   - `flutter analyze`: **0 issues**.
   - `flutter test`: **28/28 passed** (`kjv_and_reference_test.dart`, `notes_database_test.dart`, `phase2_auth_and_gate_test.dart`, `phase2_sync_and_share_codes_test.dart`, `phase3_friends_and_chat_test.dart`, `phase3_social_ui_test.dart`, `verse_mention_test.dart`, `widget_test.dart`).
   - `flutter build apk --debug` & `flutter install -d emulator-5554 --debug`: succeeded (`build/app/outputs/flutter-apk/app-debug.apk`).
+  - **Direct Auth Bypass (`firebase_auth_repository.dart`, `register_screen.dart`):** Disabled the email-verification-link gate in live Firebase mode per user request so new registrations and logins enter Online mode immediately; provisioned Web app (`1:1001729803691:web:ea453e177ab496e0c3beee`) and 3 pre-verified accounts (`reader1@kjvapp.test`, `reader2@kjvapp.test`, `wealthadam23@gmail.com` / `Password123!`).
+  - **Release APK & Google Drive Upload:** Built `build/app/outputs/flutter-apk/app-release.apk` (64.5 MB) and uploaded as `KJV-Bible-App-v1.0.0.apk` (ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`) to `vitech0418@gmail.com` Google Drive folder `KJV Bible App` (ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`, private by default).
 
 ## Known Issues / Notes
 - Android `applicationId` is still `com.example.bible_app`; set a real one (and re-register Android app in Firebase) before store release.
@@ -65,6 +67,8 @@
      4. User A generates Code 1 (`Public`) and Code 2 (`Private`) → User B opens User A's Friend Profile, confirms **only Code 1** appears (Rule 5), taps **Import**, goes Offline, and taps imported verse links in Notes to verify offline Reader redirect (Rule 4).
      5. Exchange real-time 1-on-1 DM text, clickable KJV Verse card (tap → opens Reader), and Share Code card (tap → Preview & Import).
      6. Create a 3-user Group Chat (User A, B, C), verify live group messaging, inspect participants, rename, and leave.
-2. **Release Prep (Optional):**
-   - Commit Phase 3 changes to Git.
+2. **Optional / Future Improvements:**
+   - Re-enable email verification or add Firebase Phone/Email OTP if moving beyond Spark free-tier testing.
+   - Commit Phase 3 + auth bypass changes to Git.
    - Replace `com.example.bible_app` with a production Android `applicationId` and re-register in Firebase before Play Store release.
+   - If iOS distribution is needed later: register iOS app in Firebase (`firebase_options.dart` + `GoogleService-Info.plist`) and build via macOS/Codemagic/GitHub Actions + Apple Developer TestFlight.

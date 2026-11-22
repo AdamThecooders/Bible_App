@@ -1,4 +1,4 @@
-# Firebase Setup & Run Guide (Spark Free Plan)
+  Firebase Setup & Run Guide (Spark Free Plan)
 
 The KJV Bible App defaults to **Live Firebase Mode** (`BACKEND=firebase`) on the **Spark Free Plan** (`$0/month`), while keeping an offline/dev **Mock Mode** (`BACKEND=mock`, OTP `'123456'`) toggleable for fast single-emulator testing.
 

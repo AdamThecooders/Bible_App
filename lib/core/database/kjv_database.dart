@@ -164,19 +164,33 @@ class KjvDatabase {
     return (rows.first['cnt'] as int?) ?? 0;
   }
 
-  /// Sub-50ms offline FTS5 search supporting exact words and exact phrases.
+  /// Sub-50ms offline FTS5 search supporting exact words, exact phrases,
+  /// testament filter, and optional book/chapter narrowing.
   List<BibleSearchResult> searchVerses(
     String rawQuery, {
     String? testament,
+    int? bookId,
+    int? chapter,
     bool exactPhrase = false,
     int limit = 100,
   }) {
     final ftsQuery = buildFtsQuery(rawQuery, exactPhrase: exactPhrase);
     if (ftsQuery == null) return const [];
 
-    final testamentFilter = testament != null ? 'AND b.testament = ?' : '';
+    final filters = StringBuffer();
     final params = <Object?>[ftsQuery];
-    if (testament != null) params.add(testament);
+    if (testament != null) {
+      filters.write(' AND b.testament = ?');
+      params.add(testament);
+    }
+    if (bookId != null) {
+      filters.write(' AND v.book_id = ?');
+      params.add(bookId);
+    }
+    if (chapter != null) {
+      filters.write(' AND v.chapter = ?');
+      params.add(chapter);
+    }
     params.add(limit);
 
     final rows = _db.select(
@@ -186,7 +200,7 @@ class KjvDatabase {
       JOIN verses v ON v.id = f.rowid
       JOIN books b ON b.id = v.book_id
       WHERE verses_fts MATCH ?
-      $testamentFilter
+      $filters
       ORDER BY bm25(verses_fts), v.id ASC
       LIMIT ?
       ''',

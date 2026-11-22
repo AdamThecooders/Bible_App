@@ -94,6 +94,52 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  Future<void> _deleteCode(ShareCodeSummary item) async {
+    final session = ref.read(authSessionProvider);
+    if (session == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete Share Code?'),
+        content: Text(
+          'Delete code ${item.code} ("${item.title}")? '
+          'You will be able to generate a new share code for those notes afterward.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(shareCodeRepositoryProvider).deleteCode(
+            code: item.code,
+            ownerId: session.userId,
+          );
+      ref.invalidate(myShareCodesProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted code ${item.code}')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete share code: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _confirmSignOut() async {
     final session = ref.read(authSessionProvider);
     if (session == null) return;
@@ -377,6 +423,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                               'Import my KJV notes ("${c.title}") with code: ${c.code}',
                                         ),
                                       ),
+                                    ),
+                                    TextButton.icon(
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Delete'),
+                                      onPressed: () => _deleteCode(c),
                                     ),
                                   ],
                                 ),

@@ -99,24 +99,32 @@ void main() {
       chapter: 8,
       verseStart: 28,
     );
-    final noteId = await db.upsertNote(
+    final noteId1 = await db.upsertNote(
       ownerId: alice.userId,
       title: 'All Things Together for Good',
       body: 'Encouragement in trials.',
       category: 'Study',
       anchors: const [rom8],
     );
-    final note = (await db.getNoteById(noteId))!;
+    final noteId2 = await db.upsertNote(
+      ownerId: alice.userId,
+      title: 'Private Prayer Reflection',
+      body: 'Quiet prayers for the week.',
+      category: 'Prayer',
+      anchors: const [rom8],
+    );
+    final note1 = (await db.getNoteById(noteId1))!;
+    final note2 = (await db.getNoteById(noteId2))!;
 
     final publicCode = await shareRepo.generateCode(
       ownerId: alice.userId,
-      notes: [note],
+      notes: [note1],
       title: 'Public Romans Notes',
       isPublic: true,
     );
     final privateCode = await shareRepo.generateCode(
       ownerId: alice.userId,
-      notes: [note],
+      notes: [note2],
       title: 'Private Journal',
       isPublic: false,
     );

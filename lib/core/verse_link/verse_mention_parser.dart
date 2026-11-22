@@ -19,19 +19,53 @@ class ActiveMention {
   final String query;
 }
 
+/// Guided 3-step stage for `@` Scripture suggestions: Book → Chapter → Verse.
+enum VerseSuggestionStage { book, chapter, verse }
+
 /// A single autocomplete suggestion for an `@` mention.
 class VerseMentionSuggestion {
   const VerseMentionSuggestion({
-    required this.anchor,
-    this.previewText,
+    required this.stage,
+    required this.book,
+    this.chapter,
+    this.verseStart,
+    this.verseEnd,
+    this.anchor,
+    required this.label,
+    this.subtitle,
     this.isExactReference = false,
   });
 
-  final VerseAnchor anchor;
-  final String? previewText;
+  final VerseSuggestionStage stage;
+  final BibleBook book;
+  final int? chapter;
+  final int? verseStart;
+  final int? verseEnd;
+
+  /// Non-null only for [VerseSuggestionStage.verse] (final linkable passage).
+  final VerseAnchor? anchor;
+
+  final String label;
+  final String? subtitle;
   final bool isExactReference;
 
-  String get label => anchor.displayLabel;
+  bool get isFinalVerse =>
+      stage == VerseSuggestionStage.verse && anchor != null;
+
+  /// Text to insert into the editor when this suggestion is tapped.
+  /// - Book stage -> `@Exodus ` (advances to Chapter suggestions)
+  /// - Chapter stage -> `@Exodus 3:` (advances to Verse suggestions)
+  /// - Verse stage -> `Exodus 3:14` (commits linked verse)
+  String get insertionToken {
+    switch (stage) {
+      case VerseSuggestionStage.book:
+        return '@${book.name} ';
+      case VerseSuggestionStage.chapter:
+        return '@${book.name} $chapter:';
+      case VerseSuggestionStage.verse:
+        return anchor!.displayLabel;
+    }
+  }
 }
 
 /// Result of automatically converting a completed `@` mention into an inline link.
@@ -184,36 +218,30 @@ class VerseMentionParser {
     return ActiveMention(start: atIndex, end: cursorOffset, query: query);
   }
 
-  /// Generates offline book / chapter / verse suggestions for [query].
+  /// Generates guided offline suggestions capped at [maxResults] (default 3):
+  /// 1. Book stage (`@e`, `@exo`, `@1`, `@1peter`) -> suggests Books only.
+  /// 2. Chapter stage (`@Exodus `, `@Exodus 3`, `@exodu3`) -> suggests Chapters only.
+  /// 3. Verse stage (`@Exodus 3:`, `@Exodus 3:1`, `@exodu3:14`) -> suggests Verses only
+  ///    (concise references without dumping full verse text).
   static List<VerseMentionSuggestion> suggest({
     required String query,
     required List<BibleBook> books,
     KjvDatabase? kjvDb,
-    int maxResults = 6,
+    int maxResults = 3,
   }) {
     final trimmed = query.trim();
     if (trimmed.isEmpty || books.isEmpty) return const [];
 
-    // Case 1: Leading book number only (`@1`, `@2`, `@3`).
+    final hasTrailingSpace = query.endsWith(' ');
+
+    // Case 1: Leading book number only (`@1`, `@2`, `@3`, or `@1 `).
     final numOnly = _leadingNumberOnly.firstMatch(trimmed);
     if (numOnly != null) {
       final digit = numOnly.group(1)!;
-      final matches = books
+      return books
           .where((b) => b.name.startsWith('$digit '))
           .take(maxResults)
-          .toList(growable: false);
-      return matches
-          .map(
-            (b) => VerseMentionSuggestion(
-              anchor: VerseAnchor(
-                bookId: b.id,
-                bookName: b.name,
-                chapter: 1,
-                verseStart: 1,
-              ),
-              previewText: _previewFor(kjvDb, b.id, 1, 1),
-            ),
-          )
+          .map(_bookSuggestion)
           .toList(growable: false);
     }
 
@@ -229,116 +257,173 @@ class VerseMentionParser {
     final matchedBooks = _matchBooks(rawBook, books);
     if (matchedBooks.isEmpty) return const [];
 
-    final suggestions = <VerseMentionSuggestion>[];
-
-    // Case 2: Book + chapter (and optional `:verse` / `-verseEnd`).
-    if (chapterStr != null && chapterStr.isNotEmpty) {
+    // Case 2: Stage 3 — Verse suggestions (`@Exodus 3:`, `@Exodus 3:1`, `@exodu3:14`).
+    if (chapterStr != null && chapterStr.isNotEmpty && hasColon) {
       final chapter = int.tryParse(chapterStr);
       if (chapter == null || chapter < 1) return const [];
 
+      final suggestions = <VerseMentionSuggestion>[];
       for (final book in matchedBooks) {
         if (chapter > book.chapterCount) continue;
         final verseCount = kjvDb?.getChapterVerseCount(book.id, chapter);
 
-        if (hasColon) {
-          if (verseStr != null && verseStr.isNotEmpty) {
-            final verseStart = int.tryParse(verseStr);
-            if (verseStart == null || verseStart < 1) continue;
-            if (verseCount != null && verseStart > verseCount) continue;
+        if (verseStr != null && verseStr.isNotEmpty) {
+          final verseStart = int.tryParse(verseStr);
+          if (verseStart == null || verseStart < 1) continue;
 
-            final parsedEnd =
-                (verseEndStr != null && verseEndStr.isNotEmpty)
-                    ? int.tryParse(verseEndStr)
-                    : null;
-            final validEnd = (parsedEnd != null &&
-                    parsedEnd >= verseStart &&
-                    (verseCount == null || parsedEnd <= verseCount))
-                ? parsedEnd
-                : null;
+          final parsedEnd =
+              (verseEndStr != null && verseEndStr.isNotEmpty)
+                  ? int.tryParse(verseEndStr)
+                  : null;
+          final validEnd = (parsedEnd != null &&
+                  parsedEnd >= verseStart &&
+                  (verseCount == null || parsedEnd <= verseCount))
+              ? parsedEnd
+              : null;
 
+          // If user typed a verse range (or exact verse), add exact match first.
+          if (verseCount == null || verseStart <= verseCount) {
             suggestions.add(
-              VerseMentionSuggestion(
-                anchor: VerseAnchor(
-                  bookId: book.id,
-                  bookName: book.name,
-                  chapter: chapter,
-                  verseStart: verseStart,
-                  verseEnd: validEnd,
-                ),
-                previewText: _previewFor(kjvDb, book.id, chapter, verseStart),
+              _verseSuggestion(
+                book: book,
+                chapter: chapter,
+                verseStart: verseStart,
+                verseEnd: validEnd,
                 isExactReference: true,
               ),
             );
-          } else {
-            // User typed `@exodu3:` -> suggest opening verses in that chapter.
-            final limit = verseCount != null
-                ? verseCount.clamp(1, maxResults)
-                : maxResults;
-            for (var v = 1; v <= limit && suggestions.length < maxResults; v++) {
-              suggestions.add(
-                VerseMentionSuggestion(
-                  anchor: VerseAnchor(
-                    bookId: book.id,
-                    bookName: book.name,
+          }
+
+          // If no range yet, also suggest verses starting with that prefix (e.g. `1` -> `1`, `10`, `11`).
+          if (validEnd == null && !trimmed.contains('-') && verseCount != null) {
+            for (var v = 1; v <= verseCount && suggestions.length < maxResults; v++) {
+              if (v == verseStart) continue;
+              if (v.toString().startsWith(verseStr)) {
+                suggestions.add(
+                  _verseSuggestion(
+                    book: book,
                     chapter: chapter,
                     verseStart: v,
                   ),
-                  previewText: _previewFor(kjvDb, book.id, chapter, v),
-                ),
-              );
+                );
+              }
             }
-            break;
           }
+          break;
         } else {
-          // User typed `@exodu3` (no colon yet) -> suggest chapter & verse 1.
-          suggestions.add(
-            VerseMentionSuggestion(
-              anchor: VerseAnchor(
-                bookId: book.id,
-                bookName: book.name,
+          // User typed `@Exodus 3:` -> suggest opening verses (max 3).
+          final limit = verseCount != null
+              ? verseCount.clamp(1, maxResults)
+              : maxResults;
+          for (var v = 1; v <= limit && suggestions.length < maxResults; v++) {
+            suggestions.add(
+              _verseSuggestion(
+                book: book,
                 chapter: chapter,
-                verseStart: 1,
+                verseStart: v,
               ),
-              previewText: _previewFor(kjvDb, book.id, chapter, 1),
-            ),
-          );
-          suggestions.add(
-            VerseMentionSuggestion(
-              anchor: VerseAnchor(
-                bookId: book.id,
-                bookName: book.name,
-                chapter: chapter,
-                verseStart: 0,
-              ),
-              previewText: 'Whole chapter ($chapter)',
-            ),
-          );
+            );
+          }
+          break;
         }
-
-        if (suggestions.length >= maxResults) break;
       }
       return suggestions.take(maxResults).toList(growable: false);
     }
 
-    // Case 3: Book prefix only (`@e`, `@exo`, `@1p`, `@1peter`).
-    for (final book in matchedBooks.take(maxResults)) {
-      suggestions.add(
-        VerseMentionSuggestion(
-          anchor: VerseAnchor(
-            bookId: book.id,
-            bookName: book.name,
-            chapter: 1,
-            verseStart: 1,
-          ),
-          previewText: _previewFor(kjvDb, book.id, 1, 1),
-        ),
-      );
+    // Case 3: Stage 2 — Chapter suggestions (`@Exodus 3`, `@exodu3`, or `@Exodus `).
+    if (chapterStr != null && chapterStr.isNotEmpty) {
+      final book = matchedBooks.first;
+      final chapterNum = int.tryParse(chapterStr);
+      if (chapterNum == null || chapterNum < 1) return const [];
+
+      final suggestions = <VerseMentionSuggestion>[];
+      if (chapterNum <= book.chapterCount) {
+        suggestions.add(_chapterSuggestion(book, chapterNum, kjvDb));
+      }
+      for (var c = 1; c <= book.chapterCount && suggestions.length < maxResults; c++) {
+        if (c == chapterNum) continue;
+        if (c.toString().startsWith(chapterStr)) {
+          suggestions.add(_chapterSuggestion(book, c, kjvDb));
+        }
+      }
+      return suggestions.take(maxResults).toList(growable: false);
     }
-    return suggestions;
+
+    // Trailing space right after an exact book name (`@Exodus `, `@1 Peter `) -> advance to Chapter stage!
+    if (hasTrailingSpace && _isExactBookOrAlias(rawBook, books)) {
+      final book = matchedBooks.first;
+      final limit = book.chapterCount.clamp(1, maxResults);
+      return [
+        for (var c = 1; c <= limit; c++) _chapterSuggestion(book, c, kjvDb),
+      ];
+    }
+
+    // Case 4: Stage 1 — Book suggestions only (`@e`, `@exo`, `@1p`, `@1peter`).
+    return matchedBooks
+        .take(maxResults)
+        .map(_bookSuggestion)
+        .toList(growable: false);
+  }
+
+  static VerseMentionSuggestion _bookSuggestion(BibleBook book) {
+    final testamentLabel =
+        book.testament == 'NT' ? 'New Testament' : 'Old Testament';
+    return VerseMentionSuggestion(
+      stage: VerseSuggestionStage.book,
+      book: book,
+      label: book.name,
+      subtitle: '$testamentLabel • ${book.chapterCount} ch.',
+    );
+  }
+
+  static VerseMentionSuggestion _chapterSuggestion(
+    BibleBook book,
+    int chapter,
+    KjvDatabase? kjvDb,
+  ) {
+    final verseCount = kjvDb?.getChapterVerseCount(book.id, chapter);
+    return VerseMentionSuggestion(
+      stage: VerseSuggestionStage.chapter,
+      book: book,
+      chapter: chapter,
+      label: '${book.name} $chapter',
+      subtitle: verseCount != null
+          ? 'Chapter $chapter • $verseCount verses'
+          : 'Chapter $chapter',
+    );
+  }
+
+  static VerseMentionSuggestion _verseSuggestion({
+    required BibleBook book,
+    required int chapter,
+    required int verseStart,
+    int? verseEnd,
+    bool isExactReference = false,
+  }) {
+    final anchor = VerseAnchor(
+      bookId: book.id,
+      bookName: book.name,
+      chapter: chapter,
+      verseStart: verseStart,
+      verseEnd: verseEnd,
+    );
+    return VerseMentionSuggestion(
+      stage: VerseSuggestionStage.verse,
+      book: book,
+      chapter: chapter,
+      verseStart: verseStart,
+      verseEnd: verseEnd,
+      anchor: anchor,
+      label: anchor.displayLabel,
+      subtitle: verseEnd != null && verseEnd > verseStart
+          ? 'Verses $verseStart–$verseEnd'
+          : 'Verse $verseStart',
+      isExactReference: isExactReference,
+    );
   }
 
   /// Resolves a complete `@` mention when the user presses space, newline,
-  /// punctuation, or continues typing another word ("when i press something else").
+  /// or punctuation after a completed verse (`@exodu3:14 `) or chapter+newline.
   static AutoCommitResult? tryAutoCommit({
     required String text,
     required int cursorOffset,
@@ -353,7 +438,6 @@ class VerseMentionParser {
     final isPunctuation =
         const {'.', ',', ';', '!', '?', ')'}.contains(lastChar);
 
-    // Subcase A: User typed delimiter right after a mention (`@exodu3:14 ` or `@1peter\n`).
     if (isNewline || isSpace || isPunctuation) {
       final beforeDelimiter = detectActiveMention(text, cursorOffset - 1);
       if (beforeDelimiter != null) {
@@ -367,56 +451,30 @@ class VerseMentionParser {
         );
         if (suggestions.isNotEmpty) {
           final top = suggestions.first;
-          // Space commits immediately when chapter:verse is complete (`@exodu3:14 `).
-          // Newline or punctuation commits any valid reference (`@1peter\n`, `@1peter,`).
-          if (hasColon && top.isExactReference) {
+          // Commit immediately when a complete chapter:verse is typed (`@exodu3:14 `).
+          if (hasColon && top.isFinalVerse && top.isExactReference) {
             return _commitMention(
               text: text,
               mentionStart: beforeDelimiter.start,
               mentionEnd: beforeDelimiter.end,
-              anchor: top.anchor,
+              anchor: top.anchor!,
               trailingOffset: cursorOffset,
             );
           }
+          // On newline or punctuation after a chapter (`@Exodus 3\n`), commit chapter anchor.
           if ((isNewline || isPunctuation) &&
-              !_leadingNumberOnly.hasMatch(rawQuery)) {
+              top.stage == VerseSuggestionStage.chapter &&
+              top.chapter != null) {
             return _commitMention(
               text: text,
               mentionStart: beforeDelimiter.start,
               mentionEnd: beforeDelimiter.end,
-              anchor: top.anchor,
-              trailingOffset: cursorOffset,
-            );
-          }
-        }
-      }
-    }
-
-    // Subcase B: User typed `@1peter ` and then pressed a non-digit letter
-    // (e.g., `@1peter s` as in "@1peter says...") -> auto-commit `@1peter`!
-    if (RegExp(r'[A-Za-z]').hasMatch(lastChar) &&
-        cursorOffset >= 3 &&
-        text[cursorOffset - 2] == ' ') {
-      final beforeSpace = detectActiveMention(text, cursorOffset - 2);
-      if (beforeSpace != null) {
-        final rawQuery = beforeSpace.query.trim();
-        // Don't prematurely commit `"@1 p"` (which is still typing `"1 peter"`).
-        // Commit only when the token before the space already resolves to a
-        // full/unique book or alias (e.g., `1peter`, `exodus`, `john`).
-        if (!_leadingNumberOnly.hasMatch(rawQuery) &&
-            _isExactBookOrAlias(rawQuery, books)) {
-          final suggestions = suggest(
-            query: rawQuery,
-            books: books,
-            kjvDb: kjvDb,
-            maxResults: 1,
-          );
-          if (suggestions.isNotEmpty) {
-            return _commitMention(
-              text: text,
-              mentionStart: beforeSpace.start,
-              mentionEnd: beforeSpace.end,
-              anchor: suggestions.first.anchor,
+              anchor: VerseAnchor(
+                bookId: top.book.id,
+                bookName: top.book.name,
+                chapter: top.chapter!,
+                verseStart: 0,
+              ),
               trailingOffset: cursorOffset,
             );
           }
@@ -427,14 +485,14 @@ class VerseMentionParser {
     return null;
   }
 
-  /// Resolves any remaining valid `@mention` tokens in [text] (e.g. on Save).
+  /// Resolves any remaining valid complete `@mention` tokens in [text] (e.g. on Save).
   static ({String text, List<VerseAnchor> anchors}) resolveAllMentions({
     required String text,
     required List<BibleBook> books,
     KjvDatabase? kjvDb,
   }) {
     final pattern = RegExp(
-      r'(^|[\s(\["\x27-])@([1-3]?\s*[A-Za-z][A-Za-z\s\.]{0,24}?(?:\s*\d{1,3}(?:\s*:\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)?)(?=$|[\s.,;!?\)\]"'
+      r'(^|[\s(\["\x27-])@([1-3]?\s*[A-Za-z][A-Za-z\s\.]{0,24}?\s*\d{1,3}(?:\s*:\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)(?=$|[\s.,;!?\)\]"'
       "'"
       r'])',
     );
@@ -451,7 +509,21 @@ class VerseMentionParser {
         maxResults: 1,
       );
       if (suggestions.isEmpty) return m.group(0)!;
-      final anchor = suggestions.first.anchor;
+      final top = suggestions.first;
+      final VerseAnchor anchor;
+      if (top.isFinalVerse) {
+        anchor = top.anchor!;
+      } else if (top.stage == VerseSuggestionStage.chapter &&
+          top.chapter != null) {
+        anchor = VerseAnchor(
+          bookId: top.book.id,
+          bookName: top.book.name,
+          chapter: top.chapter!,
+          verseStart: 0,
+        );
+      } else {
+        return m.group(0)!;
+      }
       if (!foundAnchors.contains(anchor)) {
         foundAnchors.add(anchor);
       }
@@ -677,21 +749,5 @@ class VerseMentionParser {
     }
     edits += (query.length - i);
     return edits <= 1;
-  }
-
-  static String? _previewFor(
-    KjvDatabase? kjvDb,
-    int bookId,
-    int chapter,
-    int verse,
-  ) {
-    if (kjvDb == null || verse < 1) return null;
-    final verses = kjvDb.getChapterVerses(bookId, chapter);
-    for (final v in verses) {
-      if (v.verse == verse) {
-        return v.text;
-      }
-    }
-    return null;
   }
 }

@@ -60,3 +60,54 @@ class AppTheme {
     );
   }
 }
+
+/// Distinct visual color palette separating Old Testament (warm parchment bronze)
+/// from New Testament (rich deep teal) across Reader, Search, Picker, and Notes.
+class TestamentPalette {
+  const TestamentPalette({
+    required this.accent,
+    required this.container,
+    required this.onContainer,
+  });
+
+  final Color accent;
+  final Color container;
+  final Color onContainer;
+
+  static TestamentPalette of(BuildContext context, {required bool isNewTestament}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (isNewTestament) {
+      return isDark
+          ? const TestamentPalette(
+              accent: Color(0xFF64D2CB),
+              container: Color(0xFF163D3B),
+              onContainer: Color(0xFFA7EFEA),
+            )
+          : const TestamentPalette(
+              accent: Color(0xFF0D6E6E),
+              container: Color(0xFFD5F0EC),
+              onContainer: Color(0xFF074646),
+            );
+    }
+    return isDark
+        ? const TestamentPalette(
+            accent: Color(0xFFE5BE7C),
+            container: Color(0xFF3C2F1E),
+            onContainer: Color(0xFFF4D9A6),
+          )
+        : const TestamentPalette(
+            accent: Color(0xFF8A5A1E),
+            container: Color(0xFFEFE3D0),
+            onContainer: Color(0xFF5B3910),
+          );
+  }
+
+  static TestamentPalette forTestamentCode(
+    BuildContext context,
+    String testament,
+  ) =>
+      of(context, isNewTestament: testament.toUpperCase() == 'NT');
+
+  static TestamentPalette forBookId(BuildContext context, int bookId) =>
+      of(context, isNewTestament: bookId >= 40);
+}

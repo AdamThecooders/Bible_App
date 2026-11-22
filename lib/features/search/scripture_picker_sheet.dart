@@ -1,30 +1,44 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/database_providers.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import 'bible_search_controller.dart';
 
-/// Reusable Book → Chapter → Verse selector with Testament filter & Canonical/A–Z sorting.
+enum ScripturePickerStep { book, chapter, verse }
+
+/// Reusable Book → Chapter → Verse selector with clickable Book/Chapter/Verse
+/// breadcrumbs, quick book filter, Testament filter (OT/NT distinct colors),
+/// and Canonical/A–Z sorting.
 class ScripturePickerSheet extends ConsumerStatefulWidget {
   const ScripturePickerSheet({
     super.key,
     this.initialBookId,
     this.initialChapter,
+    this.initialStep,
     this.allowVerseRange = false,
+    this.selectChapterOnly = false,
+    this.selectBookOnly = false,
     this.title = 'Select Passage',
   });
 
   final int? initialBookId;
   final int? initialChapter;
+  final ScripturePickerStep? initialStep;
   final bool allowVerseRange;
+  final bool selectChapterOnly;
+  final bool selectBookOnly;
   final String title;
 
   static Future<VerseAnchor?> show(
     BuildContext context, {
     int? initialBookId,
     int? initialChapter,
+    ScripturePickerStep? initialStep,
     bool allowVerseRange = false,
+    bool selectChapterOnly = false,
+    bool selectBookOnly = false,
     String title = 'Select Passage',
   }) {
     return showModalBottomSheet<VerseAnchor>(
@@ -36,7 +50,10 @@ class ScripturePickerSheet extends ConsumerStatefulWidget {
         child: ScripturePickerSheet(
           initialBookId: initialBookId,
           initialChapter: initialChapter,
+          initialStep: initialStep,
           allowVerseRange: allowVerseRange,
+          selectChapterOnly: selectChapterOnly,
+          selectBookOnly: selectBookOnly,
           title: title,
         ),
       ),
@@ -49,11 +66,13 @@ class ScripturePickerSheet extends ConsumerStatefulWidget {
 }
 
 class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
+  final TextEditingController _bookSearchController = TextEditingController();
   TestamentFilter _testament = TestamentFilter.all;
   bool _alphabetical = false;
   BibleBook? _selectedBook;
   int? _selectedChapter;
   int? _rangeStart;
+  late ScripturePickerStep _step;
 
   @override
   void initState() {
@@ -68,6 +87,30 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
         );
       }
     }
+    if (widget.initialStep != null) {
+      _step = widget.initialStep!;
+      if (_step == ScripturePickerStep.chapter && _selectedBook == null) {
+        _step = ScripturePickerStep.book;
+      }
+      if (_step == ScripturePickerStep.verse &&
+          (_selectedBook == null || _selectedChapter == null)) {
+        _step = _selectedBook == null
+            ? ScripturePickerStep.book
+            : ScripturePickerStep.chapter;
+      }
+    } else if (_selectedBook == null) {
+      _step = ScripturePickerStep.book;
+    } else if (_selectedChapter == null || widget.selectChapterOnly) {
+      _step = ScripturePickerStep.chapter;
+    } else {
+      _step = ScripturePickerStep.verse;
+    }
+  }
+
+  @override
+  void dispose() {
+    _bookSearchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -80,27 +123,37 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
       TestamentFilter.ot => 'OT',
       TestamentFilter.nt => 'NT',
     };
-    final books = db.getBooks(
+    final allBooks = db.getBooks(
       testament: testamentCode,
       alphabetical: _alphabetical,
     );
+    final bookQuery = _bookSearchController.text.trim().toLowerCase();
+    final books = bookQuery.isEmpty
+        ? allBooks
+        : allBooks
+            .where(
+              (b) =>
+                  b.name.toLowerCase().contains(bookQuery) ||
+                  b.abbrev.toLowerCase().contains(bookQuery),
+            )
+            .toList(growable: false);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
           child: Row(
             children: [
-              if (_selectedBook != null)
+              if (_step != ScripturePickerStep.book)
                 IconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () {
                     setState(() {
-                      if (_selectedChapter != null) {
-                        _selectedChapter = null;
+                      if (_step == ScripturePickerStep.verse) {
+                        _step = ScripturePickerStep.chapter;
                         _rangeStart = null;
                       } else {
-                        _selectedBook = null;
+                        _step = ScripturePickerStep.book;
                       }
                     });
                   },
@@ -118,36 +171,153 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             ],
           ),
         ),
+        if (!widget.selectBookOnly) _buildClickableBreadcrumbs(context),
         const Divider(height: 1),
         Expanded(
-          child: _selectedBook == null
-              ? _buildBookStep(books)
-              : _selectedChapter == null
-                  ? _buildChapterStep(_selectedBook!)
-                  : _buildVerseStep(
-                      _selectedBook!,
-                      _selectedChapter!,
-                      db.getChapterVerseCount(
-                        _selectedBook!.id,
-                        _selectedChapter!,
-                      ),
-                    ),
+          child: switch (_step) {
+            ScripturePickerStep.book => _buildBookStep(context, books),
+            ScripturePickerStep.chapter =>
+              _buildChapterStep(context, _selectedBook!),
+            ScripturePickerStep.verse => _buildVerseStep(
+                context,
+                _selectedBook!,
+                _selectedChapter!,
+                db.getChapterVerseCount(_selectedBook!.id, _selectedChapter!),
+              ),
+          },
         ),
       ],
     );
   }
 
+  Widget _buildClickableBreadcrumbs(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedPalette = _selectedBook != null
+        ? TestamentPalette.forTestamentCode(context, _selectedBook!.testament)
+        : null;
+
+    Widget crumb({
+      required String label,
+      required bool active,
+      required VoidCallback? onTap,
+    }) {
+      final bg = active
+          ? (selectedPalette?.container ?? theme.colorScheme.primaryContainer)
+          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
+      final fg = active
+          ? (selectedPalette?.onContainer ??
+              theme.colorScheme.onPrimaryContainer)
+          : (onTap == null
+              ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45)
+              : theme.colorScheme.onSurface);
+      return InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: fg,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          crumb(
+            label: _selectedBook?.name ?? 'Book',
+            active: _step == ScripturePickerStep.book,
+            onTap: () => setState(() {
+              _step = ScripturePickerStep.book;
+              _rangeStart = null;
+            }),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Icons.chevron_right, size: 16),
+          ),
+          crumb(
+            label: _selectedChapter != null
+                ? 'Ch. $_selectedChapter'
+                : 'Chapter',
+            active: _step == ScripturePickerStep.chapter,
+            onTap: _selectedBook != null
+                ? () => setState(() {
+                      _step = ScripturePickerStep.chapter;
+                      _rangeStart = null;
+                    })
+                : null,
+          ),
+          if (!widget.selectChapterOnly) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(Icons.chevron_right, size: 16),
+            ),
+            crumb(
+              label: 'Verse',
+              active: _step == ScripturePickerStep.verse,
+              onTap: (_selectedBook != null && _selectedChapter != null)
+                  ? () => setState(() => _step = ScripturePickerStep.verse)
+                  : null,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   String _headerTitle() {
-    if (_selectedBook == null) return widget.title;
-    if (_selectedChapter == null) return _selectedBook!.name;
+    if (_step == ScripturePickerStep.book || _selectedBook == null) {
+      return widget.title;
+    }
+    if (_step == ScripturePickerStep.chapter || _selectedChapter == null) {
+      return _selectedBook!.name;
+    }
     return '${_selectedBook!.name} $_selectedChapter';
   }
 
-  Widget _buildBookStep(List<BibleBook> books) {
+  Widget _buildBookStep(BuildContext context, List<BibleBook> books) {
+    final otPalette = TestamentPalette.of(context, isNewTestament: false);
+    final ntPalette = TestamentPalette.of(context, isNewTestament: true);
+
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: TextField(
+            controller: _bookSearchController,
+            decoration: InputDecoration(
+              hintText: 'Quick filter books (e.g. Psalms, John, 1 Peter)...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _bookSearchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _bookSearchController.clear();
+                        setState(() {});
+                      },
+                    )
+                  : null,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
               Expanded(
@@ -161,13 +331,31 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                           setState(() => _testament = TestamentFilter.all),
                     ),
                     ChoiceChip(
-                      label: const Text('OT'),
+                      label: Text(
+                        'OT',
+                        style: TextStyle(
+                          color: _testament == TestamentFilter.ot
+                              ? otPalette.onContainer
+                              : otPalette.accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      selectedColor: otPalette.container,
                       selected: _testament == TestamentFilter.ot,
                       onSelected: (_) =>
                           setState(() => _testament = TestamentFilter.ot),
                     ),
                     ChoiceChip(
-                      label: const Text('NT'),
+                      label: Text(
+                        'NT',
+                        style: TextStyle(
+                          color: _testament == TestamentFilter.nt
+                              ? ntPalette.onContainer
+                              : ntPalette.accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      selectedColor: ntPalette.container,
                       selected: _testament == TestamentFilter.nt,
                       onSelected: (_) =>
                           setState(() => _testament = TestamentFilter.nt),
@@ -177,7 +365,9 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
               ),
               FilterChip(
                 avatar: Icon(
-                  _alphabetical ? Icons.sort_by_alpha : Icons.format_list_numbered,
+                  _alphabetical
+                      ? Icons.sort_by_alpha
+                      : Icons.format_list_numbered,
                   size: 18,
                 ),
                 label: Text(_alphabetical ? 'A–Z' : 'Order'),
@@ -192,18 +382,51 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             itemCount: books.length,
             itemBuilder: (context, index) {
               final book = books[index];
+              final palette = TestamentPalette.forTestamentCode(
+                context,
+                book.testament,
+              );
               return ListTile(
                 leading: CircleAvatar(
                   radius: 16,
+                  backgroundColor: palette.container,
                   child: Text(
                     book.testament,
-                    style: const TextStyle(fontSize: 11),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: palette.onContainer,
+                    ),
                   ),
                 ),
-                title: Text(book.name),
+                title: Text(
+                  book.name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: book.testament == 'NT' ? palette.accent : null,
+                  ),
+                ),
                 subtitle: Text('${book.chapterCount} chapters'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => setState(() => _selectedBook = book),
+                onTap: () {
+                  if (widget.selectBookOnly) {
+                    Navigator.of(context).pop(
+                      VerseAnchor(
+                        bookId: book.id,
+                        bookName: book.name,
+                        chapter: 1,
+                        verseStart: 0,
+                      ),
+                    );
+                    return;
+                  }
+                  setState(() {
+                    _selectedBook = book;
+                    _selectedChapter = null;
+                    _rangeStart = null;
+                    _step = ScripturePickerStep.chapter;
+                  });
+                },
               );
             },
           ),
@@ -212,7 +435,8 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
     );
   }
 
-  Widget _buildChapterStep(BibleBook book) {
+  Widget _buildChapterStep(BuildContext context, BibleBook book) {
+    final palette = TestamentPalette.forTestamentCode(context, book.testament);
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -223,16 +447,48 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
       itemCount: book.chapterCount,
       itemBuilder: (context, index) {
         final chapter = index + 1;
+        final isSelected = _selectedChapter == chapter;
         return OutlinedButton(
-          style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => setState(() => _selectedChapter = chapter),
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor:
+                isSelected ? palette.onContainer : palette.accent,
+            backgroundColor: isSelected ? palette.container : null,
+            side: BorderSide(
+              color: palette.accent.withValues(alpha: isSelected ? 0.9 : 0.45),
+            ),
+          ),
+          onPressed: () {
+            if (widget.selectChapterOnly) {
+              Navigator.of(context).pop(
+                VerseAnchor(
+                  bookId: book.id,
+                  bookName: book.name,
+                  chapter: chapter,
+                  verseStart: 0,
+                ),
+              );
+              return;
+            }
+            setState(() {
+              _selectedChapter = chapter;
+              _rangeStart = null;
+              _step = ScripturePickerStep.verse;
+            });
+          },
           child: Text('$chapter'),
         );
       },
     );
   }
 
-  Widget _buildVerseStep(BibleBook book, int chapter, int verseCount) {
+  Widget _buildVerseStep(
+    BuildContext context,
+    BibleBook book,
+    int chapter,
+    int verseCount,
+  ) {
+    final palette = TestamentPalette.forTestamentCode(context, book.testament);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -245,6 +501,10 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.container,
+                  foregroundColor: palette.onContainer,
+                ),
                 icon: const Icon(Icons.menu_book, size: 18),
                 label: Text('Whole Chapter (${book.abbrev} $chapter)'),
                 onPressed: () {
@@ -300,9 +560,13 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
               return OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.zero,
-                  backgroundColor: isSelectedStart
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : null,
+                  foregroundColor: isSelectedStart
+                      ? palette.onContainer
+                      : palette.accent,
+                  backgroundColor: isSelectedStart ? palette.container : null,
+                  side: BorderSide(
+                    color: palette.accent.withValues(alpha: 0.4),
+                  ),
                 ),
                 onPressed: () {
                   if (!widget.allowVerseRange) {

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/kjv_database.dart';
 import '../../core/theme/reader_settings_provider.dart';
@@ -147,4 +148,23 @@ final bibleReaderControllerProvider =
   final settingsNotifier = ref.read(readerSettingsProvider.notifier);
   final initialSettings = ref.read(readerSettingsProvider);
   return BibleReaderController(db, settingsNotifier, initialSettings);
+});
+
+final allBookmarksWithNotesProvider =
+    StreamProvider<List<BookmarkWithNotes>>((ref) {
+  return ref.watch(appDatabaseProvider).watchAllBookmarksWithNotes();
+});
+
+final chapterBookmarksProvider = StreamProvider.family<List<VerseBookmark>,
+    ({int bookId, int chapter})>((ref, key) {
+  return ref
+      .watch(appDatabaseProvider)
+      .watchChapterBookmarks(key.bookId, key.chapter);
+});
+
+final chapterLinkedNotesProvider = StreamProvider.family<
+    Map<int, List<NoteWithAnchors>>, ({int bookId, int chapter})>((ref, key) {
+  return ref
+      .watch(appDatabaseProvider)
+      .watchChapterLinkedNotes(key.bookId, key.chapter);
 });
