@@ -22,7 +22,7 @@
   - **Privacy-Preserving Discovery:** Added `displayNameLower` to `public_profiles/{uid}` (non-PII prefix search) and a non-listable `email_lookups/{sha256Email}` collection (`allow get: if isAuthenticated(); allow list: if false;`, using `crypto: ^3.0.6`) so friends can be found by display name or exact email without leaking email PII.
   - **Deterministic Pair/DM IDs:** `friendships/{minUid_maxUid}` and `conversations/dm_{minUid_maxUid}` prevent duplicate friend requests/DMs and allow O(1) Firestore security rule friendship verification (`isAcceptedFriendship`). Group chats use `gc_<uuid>` with `memberIds` array, `lastReadAt` per-user timestamps, and append-only `messages` subcollection.
   - **Navigation Layout:** Kept 5-tab `NavigationBar` (`Bible | Search | Notes | Social | Profile`) and upgraded `/social` (`SocialHubScreen`) into a 3-tab hub (`Chats | Friends | Codes`) with unread chat & incoming friend request badges, plus gated routes `/friends/:uid`, `/chat/new-group`, and `/chat/:conversationId`.
-- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 3` in `app_data.db` with `MockFriendships`, `MockConversations`, `MockMessages`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
+- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 4` in `app_data.db` with `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
 - **State/Routing:** `flutter_riverpod` + `go_router` (`StatefulShellRoute` with Bible/Search/Notes/Social/Profile tabs; Auth Gate redirects gated routes to `/auth/login` with `intendedRoute`).
 - **UI imports:** `package:material_ui/material_ui.dart` (required by Flutter 3.50.1; `flutter/material.dart` is deprecated).
 
@@ -45,11 +45,15 @@
   - **Module 9 (`lib/features/chat/`):** Created `chat_models.dart`, `chat_repository.dart` (`FirebaseChatRepository` + `MockChatRepository`), `chats_tab.dart` (real-time list with unread indicators, New DM sheet, New Group button), `create_group_chat_screen.dart`, and `chat_room_screen.dart` (real-time reversed stream, Sent/Delivered/Seen indicators, Group Info/Add/Rename/Leave, `+` in-chat clickable KJV Verse cards with offline snippets & Reader redirect, and clickable Note Share Code cards).
   - **Routing & Social Hub:** Upgraded `SocialHubScreen` to 3 tabs (`Chats | Friends | Codes` with badges) and added `/friends` & `/chat` to Auth Gate + routes `/friends/:uid`, `/chat/new-group`, `/chat/:conversationId` in `app_router.dart`.
 - **Verification & Distribution (2026-11-21 / 2026-11-22):**
+  - **v2 Bug Fixes & UX Enhancements (`version: 2.0.0+2`):**
+    - Fixed keyboard closing on linked-verse backspace & focus jumping to empty Title in `NoteEditorScreen` (persistent `FocusNode`s, fixed widget slots, `TextFieldTapRegion`, non-focus-stealing suggestions/chips).
+    - Enforced **1 share code per note** across `firestore.rules` (deployed live, immutable `noteIds` on `shared_note_packs/{code}`), `FirebaseShareCodeRepository`, `MockShareCodeRepository`, `ShareNotesScreen` (`View Code` lock on already-shared notes), and added share code `Delete` in `ProfileScreen`.
+    - Added clickable separate **Book** & **Chapter** selectors (Reader AppBar/footer, `ScripturePickerSheet` breadcrumbs + book filter, `SearchScreen` Book/Chapter FTS5 filters), distinct **New Testament** teal vs **Old Testament** bronze `TestamentPalette`, offline `VerseBookmarks` (Drift v4) bidirectionally linked to Study Notes, **auto-save untitled drafts** (debounced + on exit), **Undo/Redo** toolbar buttons, and **3-step guided bottom suggestions** (`Book → Chapter → Verse`, max 3).
   - `flutter analyze`: **0 issues**.
-  - `flutter test`: **28/28 passed** (`kjv_and_reference_test.dart`, `notes_database_test.dart`, `phase2_auth_and_gate_test.dart`, `phase2_sync_and_share_codes_test.dart`, `phase3_friends_and_chat_test.dart`, `phase3_social_ui_test.dart`, `verse_mention_test.dart`, `widget_test.dart`).
-  - `flutter build apk --debug` & `flutter install -d emulator-5554 --debug`: succeeded (`build/app/outputs/flutter-apk/app-debug.apk`).
-  - **Direct Auth Bypass (`firebase_auth_repository.dart`, `register_screen.dart`):** Disabled the email-verification-link gate in live Firebase mode per user request so new registrations and logins enter Online mode immediately; provisioned Web app (`1:1001729803691:web:ea453e177ab496e0c3beee`) and 3 pre-verified accounts (`reader1@kjvapp.test`, `reader2@kjvapp.test`, `wealthadam23@gmail.com` / `Password123!`).
-  - **Release APK & Google Drive Upload:** Built `build/app/outputs/flutter-apk/app-release.apk` (64.5 MB) and uploaded as `KJV-Bible-App-v1.0.0.apk` (ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`) to `vitech0418@gmail.com` Google Drive folder `KJV Bible App` (ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`, private by default).
+  - `flutter test`: **33/33 passed** (including `ux_enhancements_test.dart` & updated `verse_mention_test.dart`).
+  - **Release APKs & Google Drive (`vitech0418@gmail.com` → `KJV Bible App`, ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`):**
+    - v1.0.0: `KJV-Bible-App-v1.0.0.apk` (64.5 MB, ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`)
+    - **v2.0.0 (`2.0.0+2`):** `KJV-Bible-App-v2.apk` (64.8 MB, ID `1RAKPt6TYg7mc0nlc6KGsLpzrGxwvJsny`, private by default)
 
 ## Known Issues / Notes
 - Android `applicationId` is still `com.example.bible_app`; set a real one (and re-register Android app in Firebase) before store release.
