@@ -2,6 +2,7 @@
 
 **Last updated:** 2026-11-29
 **Resume with:** "Use the handoff skill and continue development."
+**System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
 
 ## Status
 
@@ -9,7 +10,7 @@
 | :--- | :--- | :--- |
 | Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 + v2/v3 UX unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
 | Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 tests pass, cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Enforced 1 share code per note (`noteIds` deployed in `firestore.rules`) and upgraded `@` mentions + plain-text auto-attach for connected verses. |
-| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity + v2 APK Uploaded)** — `flutter analyze` clean (0 issues), **38/38** tests pass. Added connected-verse attachment (`Proverbs 13:1-4`), automatic text-box verse attaching, and long-press multi-select (change category, pin/unpin, bulk delete) in Notes. |
+| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity + v3 APK Uploaded)** — `flutter analyze` clean (0 issues), **38/38** tests pass, `KJV-Bible-App-v3.apk` (`3.0.0+3`) built & uploaded to Drive. |
 
 ## Key Decisions
 - **Initial Backend Decision (Superseded for Live Mode): Supabase free tier** was originally implemented behind repository abstractions alongside `MockAuthRepository` (`'123456'`). Removed `supabase_flutter`, `supabase_auth_repository.dart`, `supabase/`, and `docs/SUPABASE_SETUP.md` once Firebase migration completed.
@@ -63,7 +64,8 @@
   - `firestore.rules` deployed live to `kjv-bible-app-vitech` with backwards-compatible optional `isPinned` support on `users/{uid}/notes/{noteId}`.
   - **Release APKs & Google Drive (`vitech0418@gmail.com` → `KJV Bible App`, ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`):**
     - v1.0.0: `KJV-Bible-App-v1.0.0.apk` (64.5 MB, ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`)
-    - **v2.0.0 (`2.0.0+2`):** `KJV-Bible-App-v2.apk` (64.8 MB, ID `1RAKPt6TYg7mc0nlc6KGsLpzrGxwvJsny`, private by default)
+    - v2.0.0 (`2.0.0+2`): `KJV-Bible-App-v2.apk` (64.8 MB, ID `1RAKPt6TYg7mc0nlc6KGsLpzrGxwvJsny`, private by default)
+    - **v3.0.0 (`3.0.0+3`):** `KJV-Bible-App-v3.apk` (65.0 MB, ID `1NJ9ZMkMKKSaQODGZMdTIgR-8YzGiUvIS`, private by default)
 
 ## Known Issues / Notes
 - Android `applicationId` is still `com.example.bible_app`; set a real one (and re-register Android app in Firebase) before store release.

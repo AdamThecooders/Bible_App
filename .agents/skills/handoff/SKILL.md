@@ -12,6 +12,7 @@ Carries project state between conversations via `docs/PROGRESS.md`, so a fresh c
 1. Read, in order:
    - `AGENTS.md` (non-negotiable rules; already auto-loaded)
    - `docs/SYSTEM_SPECIFICATION.md` (master spec: 9 modules, 3 phases)
+   - `docs/SYSTEM_GUIDE.md` (simple architecture & code structure guide)
    - `docs/PROGRESS.md` (current state, decisions, next steps)
 2. Verify the recorded state against the repo (do not trust it blindly):
    - `git status` and `git log -n 10` (if git is available)
@@ -21,9 +22,9 @@ Carries project state between conversations via `docs/PROGRESS.md`, so a fresh c
 4. Per AGENTS.md rule 6: use `/plan`-style planning before coding the next phase, then implement one phase at a time, run `flutter analyze` + tests, and validate the emulator checklist before moving on.
 5. Do not re-ask decisions already recorded under "Key Decisions" in PROGRESS.md.
 
-## Mode B — Save (end of session / after finishing a milestone)
+## Mode B — Save (end of session / after finishing a milestone or feature)
 
-Update `docs/PROGRESS.md` (keep it concise, edit in place, never delete history of decisions):
+Update `docs/PROGRESS.md` (keep it concise, edit in place, never delete history of decisions) AND update `docs/SYSTEM_GUIDE.md` whenever a new feature or code structure change was made:
 1. **Status table**: mark each module Done / In progress / Not started.
 2. **Completed this session**: files/features added, with verification results (analyze/test/build output).
 3. **Key decisions**: any new choice (package, backend, schema) with the reason.
