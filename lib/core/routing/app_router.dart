@@ -12,6 +12,7 @@ import '../../features/bible_reader/bible_reader_screen.dart';
 import '../../features/chat/chat_room_screen.dart';
 import '../../features/chat/create_group_chat_screen.dart';
 import '../../features/friends/friend_profile_screen.dart';
+import '../../features/notes/notes_controller.dart';
 import '../../features/notes/notes_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -183,6 +184,9 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideBottomNav = navigationShell.currentIndex == 2 &&
+        ref.watch(notesSelectionActiveProvider);
+
     return Scaffold(
       body: Column(
         children: [
@@ -193,7 +197,9 @@ class AppShell extends ConsumerWidget {
           Expanded(child: navigationShell),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: hideBottomNav
+          ? null
+          : NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) => _onSelectBranch(context, ref, index),
         destinations: const [

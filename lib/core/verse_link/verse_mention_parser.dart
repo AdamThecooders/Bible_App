@@ -109,11 +109,113 @@ class VerseMentionParser {
 
   static final RegExp _leadingNumberOnly = RegExp(r'^\s*([1-3])\s*$');
 
-  /// Canonical book + chapter[:verse[-verseEnd]] matcher for highlighting
-  /// inline verse links in note bodies.
-  static final RegExp _inlineCanonicalPattern = RegExp(
-    r'\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+(\d{1,3})(?::(\d{1,3})(?:[-–—](\d{1,3}))?)?\b',
-  );
+  /// Safe aliases allowed for plain-text auto-detection when paired with `chapter:verse`
+  /// (excludes ambiguous 2-letter English words like `is`, `am`, `he`, `so`, `pm`, `mr`, `re`).
+  static const Map<String, int> _plainTextAliases = {
+    'genesis': 1, 'gen': 1, 'gn': 1,
+    'exodus': 2, 'exod': 2, 'exo': 2,
+    'leviticus': 3, 'lev': 3, 'lv': 3,
+    'numbers': 4, 'num': 4, 'nm': 4,
+    'deuteronomy': 5, 'deut': 5, 'deu': 5, 'dt': 5,
+    'joshua': 6, 'josh': 6, 'jos': 6,
+    'judges': 7, 'judg': 7, 'jdg': 7,
+    'ruth': 8, 'rth': 8,
+    '1samuel': 9, '1sam': 9, '1sa': 9, '1sm': 9,
+    '2samuel': 10, '2sam': 10, '2sa': 10, '2sm': 10,
+    '1kings': 11, '1kgs': 11, '1ki': 11, '1kg': 11,
+    '2kings': 12, '2kgs': 12, '2ki': 12, '2kg': 12,
+    '1chronicles': 13, '1chron': 13, '1chr': 13, '1ch': 13,
+    '2chronicles': 14, '2chron': 14, '2chr': 14, '2ch': 14,
+    'ezra': 15, 'ezr': 15,
+    'nehemiah': 16, 'neh': 16,
+    'esther': 17, 'esth': 17, 'est': 17,
+    'job': 18, 'jb': 18,
+    'psalms': 19, 'psalm': 19, 'psa': 19, 'psm': 19, 'pss': 19, 'ps': 19,
+    'proverbs': 20, 'prov': 20, 'pro': 20, 'prv': 20,
+    'ecclesiastes': 21, 'eccles': 21, 'eccl': 21, 'ecc': 21,
+    'songofsolomon': 22, 'songofsongs': 22, 'song': 22, 'sos': 22,
+    'isaiah': 23, 'isa': 23,
+    'jeremiah': 24, 'jer': 24,
+    'lamentations': 25, 'lam': 25,
+    'ezekiel': 26, 'ezek': 26, 'eze': 26, 'ezk': 26,
+    'daniel': 27, 'dan': 27,
+    'hosea': 28, 'hos': 28,
+    'joel': 29,
+    'amos': 30,
+    'obadiah': 31, 'obad': 31,
+    'jonah': 32, 'jon': 32, 'jnh': 32,
+    'micah': 33, 'mic': 33,
+    'nahum': 34, 'nah': 34,
+    'habakkuk': 35, 'hab': 35,
+    'zephaniah': 36, 'zeph': 36, 'zep': 36,
+    'haggai': 37, 'hag': 37,
+    'zechariah': 38, 'zech': 38, 'zec': 38,
+    'malachi': 39, 'mal': 39,
+    'matthew': 40, 'matt': 40, 'mat': 40, 'mt': 40,
+    'mark': 41, 'mrk': 41, 'mk': 41,
+    'luke': 42, 'luk': 42, 'lk': 42,
+    'john': 43, 'joh': 43, 'jhn': 43, 'jn': 43,
+    'acts': 44, 'act': 44,
+    'romans': 45, 'rom': 45,
+    '1corinthians': 46, '1cor': 46, '1co': 46,
+    '2corinthians': 47, '2cor': 47, '2co': 47,
+    'galatians': 48, 'gal': 48,
+    'ephesians': 49, 'eph': 49,
+    'philippians': 50, 'phil': 50, 'php': 50,
+    'colossians': 51, 'col': 51,
+    '1thessalonians': 52, '1thess': 52, '1thes': 52, '1th': 52,
+    '2thessalonians': 53, '2thess': 53, '2thes': 53, '2th': 53,
+    '1timothy': 54, '1tim': 54, '1ti': 54, '1tm': 54,
+    '2timothy': 55, '2tim': 55, '2ti': 55, '2tm': 55,
+    'titus': 56, 'tit': 56,
+    'philemon': 57, 'phlm': 57, 'phm': 57,
+    'hebrews': 58, 'heb': 58,
+    'james': 59, 'jas': 59, 'jam': 59,
+    '1peter': 60, '1pet': 60, '1pe': 60, '1pt': 60,
+    '2peter': 61, '2pet': 61, '2pe': 61, '2pt': 61,
+    '1john': 62, '1jhn': 62, '1jn': 62, '1jo': 62,
+    '2john': 63, '2jhn': 63, '2jn': 63, '2jo': 63,
+    '3john': 64, '3jhn': 64, '3jn': 64, '3jo': 64,
+    'jude': 65, 'jud': 65, 'jd': 65,
+    'revelation': 66, 'revelations': 66, 'rev': 66, 'rv': 66,
+  };
+
+  /// Compiled plain-text Scripture reference matcher supporting full names,
+  /// common abbreviations, and connected verse ranges (e.g. `Proverbs 13:1-4`,
+  /// `Prov 13:1-4`, `1 Cor 13:4-7`, `Psalm 23`).
+  static final RegExp _plainInlineRefPattern = _buildPlainInlineRefPattern();
+
+  static RegExp _buildPlainInlineRefPattern() {
+    final patterns = <String>[];
+    for (final key in _plainTextAliases.keys) {
+      if (key == 'songofsolomon') {
+        patterns.add(r'song\s+of\s+solomon');
+      } else if (key == 'songofsongs') {
+        patterns.add(r'song\s+of\s+songs');
+      } else if (key.startsWith('1') ||
+          key.startsWith('2') ||
+          key.startsWith('3')) {
+        final digit = key[0];
+        final ord = switch (digit) {
+          '1' => 'st',
+          '2' => 'nd',
+          _ => 'rd',
+        };
+        final rest = RegExp.escape(key.substring(1));
+        patterns.add('$digit(?:$ord)?\\s*$rest');
+      } else {
+        patterns.add(RegExp.escape(key));
+      }
+    }
+    patterns.sort((a, b) => b.length.compareTo(a.length));
+    final bookAlt = patterns.join('|');
+    return RegExp(
+      '(?<![A-Za-z0-9@])($bookAlt)'
+      r'(?:\.?\s*(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?|\s+(\d{1,3}))'
+      r'(?![A-Za-z0-9:]|\s*[-–—]\s*\d)',
+      caseSensitive: false,
+    );
+  }
 
   static const Map<String, int> _aliases = {
     'gen': 1, 'ge': 1, 'gn': 1, 'genesis': 1,
@@ -257,10 +359,13 @@ class VerseMentionParser {
     final matchedBooks = _matchBooks(rawBook, books);
     if (matchedBooks.isEmpty) return const [];
 
-    // Case 2: Stage 3 — Verse suggestions (`@Exodus 3:`, `@Exodus 3:1`, `@exodu3:14`).
+    // Case 2: Stage 3 — Verse suggestions (`@Exodus 3:`, `@Exodus 3:1`, `@Proverbs 13:1-`, `@Proverbs 13:1-4`).
     if (chapterStr != null && chapterStr.isNotEmpty && hasColon) {
       final chapter = int.tryParse(chapterStr);
       if (chapter == null || chapter < 1) return const [];
+
+      final afterColon = trimmed.substring(trimmed.indexOf(':') + 1);
+      final hasRangeDash = RegExp(r'[-–—]').hasMatch(afterColon);
 
       final suggestions = <VerseMentionSuggestion>[];
       for (final book in matchedBooks) {
@@ -270,33 +375,96 @@ class VerseMentionParser {
         if (verseStr != null && verseStr.isNotEmpty) {
           final verseStart = int.tryParse(verseStr);
           if (verseStart == null || verseStart < 1) continue;
+          if (verseCount != null && verseStart > verseCount) continue;
 
-          final parsedEnd =
-              (verseEndStr != null && verseEndStr.isNotEmpty)
-                  ? int.tryParse(verseEndStr)
-                  : null;
-          final validEnd = (parsedEnd != null &&
-                  parsedEnd >= verseStart &&
-                  (verseCount == null || parsedEnd <= verseCount))
-              ? parsedEnd
-              : null;
-
-          // If user typed a verse range (or exact verse), add exact match first.
-          if (verseCount == null || verseStart <= verseCount) {
-            suggestions.add(
-              _verseSuggestion(
-                book: book,
-                chapter: chapter,
-                verseStart: verseStart,
-                verseEnd: validEnd,
-                isExactReference: true,
-              ),
-            );
+          if (hasRangeDash) {
+            final maxEnd = verseCount ?? 176;
+            if (verseEndStr == null || verseEndStr.isEmpty) {
+              // User typed `@Proverbs 13:1-` -> suggest next connected verse ranges.
+              for (var end = verseStart + 1;
+                  end <= maxEnd && suggestions.length < maxResults;
+                  end++) {
+                suggestions.add(
+                  _verseSuggestion(
+                    book: book,
+                    chapter: chapter,
+                    verseStart: verseStart,
+                    verseEnd: end,
+                  ),
+                );
+              }
+              if (suggestions.isEmpty) {
+                suggestions.add(
+                  _verseSuggestion(
+                    book: book,
+                    chapter: chapter,
+                    verseStart: verseStart,
+                    isExactReference: true,
+                  ),
+                );
+              }
+            } else {
+              final parsedEnd = int.tryParse(verseEndStr);
+              if (parsedEnd != null &&
+                  parsedEnd > verseStart &&
+                  parsedEnd <= maxEnd) {
+                suggestions.add(
+                  _verseSuggestion(
+                    book: book,
+                    chapter: chapter,
+                    verseStart: verseStart,
+                    verseEnd: parsedEnd,
+                    isExactReference: true,
+                  ),
+                );
+              }
+              // Suggest prefix-matching end verses > verseStart (e.g. `5-1` -> `5-10`, `5-11`, `5-12`).
+              if (verseCount != null) {
+                for (var end = verseStart + 1;
+                    end <= verseCount && suggestions.length < maxResults;
+                    end++) {
+                  if (end == parsedEnd) continue;
+                  if (end.toString().startsWith(verseEndStr)) {
+                    suggestions.add(
+                      _verseSuggestion(
+                        book: book,
+                        chapter: chapter,
+                        verseStart: verseStart,
+                        verseEnd: end,
+                      ),
+                    );
+                  }
+                }
+              }
+              if (suggestions.isEmpty && parsedEnd == verseStart) {
+                suggestions.add(
+                  _verseSuggestion(
+                    book: book,
+                    chapter: chapter,
+                    verseStart: verseStart,
+                    isExactReference: true,
+                  ),
+                );
+              }
+            }
+            break;
           }
 
-          // If no range yet, also suggest verses starting with that prefix (e.g. `1` -> `1`, `10`, `11`).
-          if (validEnd == null && !trimmed.contains('-') && verseCount != null) {
-            for (var v = 1; v <= verseCount && suggestions.length < maxResults; v++) {
+          // Single verse exact match first.
+          suggestions.add(
+            _verseSuggestion(
+              book: book,
+              chapter: chapter,
+              verseStart: verseStart,
+              isExactReference: true,
+            ),
+          );
+
+          // Also suggest verses starting with that prefix (e.g. `1` -> `1`, `10`, `11`).
+          if (verseCount != null) {
+            for (var v = 1;
+                v <= verseCount && suggestions.length < maxResults;
+                v++) {
               if (v == verseStart) continue;
               if (v.toString().startsWith(verseStr)) {
                 suggestions.add(
@@ -533,29 +701,111 @@ class VerseMentionParser {
     return (text: updated, anchors: foundAnchors);
   }
 
-  /// Finds all canonical inline Scripture link spans in [text] so they can be
-  /// colored distinctly and tapped to jump directly to Module 1.
+  /// Finds all inline Scripture link spans in [text] (including connected verse
+  /// ranges like `Proverbs 13:1-4`, abbreviations like `Prov 13:1-4` or
+  /// `1 Cor 13:4-7`, and canonical chapter references like `Psalm 23`) so they
+  /// can be auto-attached, highlighted in link blue, and tapped to jump to Module 1.
   static List<InlineVerseMatch> findInlineVerseLinks({
     required String text,
     required List<VerseAnchor> attachedAnchors,
     required List<BibleBook> books,
+    KjvDatabase? kjvDb,
   }) {
     if (text.isEmpty) return const [];
-    final matches = <InlineVerseMatch>[];
+    final candidates = <InlineVerseMatch>[];
 
-    // 1. Match explicit attached anchor displayLabels (exact canonical labels).
-    final sortedAnchors = List<VerseAnchor>.from(attachedAnchors)
-      ..sort((a, b) => b.displayLabel.length.compareTo(a.displayLabel.length));
+    // 1. Scan plain text for valid Scripture references (ranges, single verses,
+    //    abbreviations, and capitalized canonical chapters).
+    if (books.isNotEmpty) {
+      final booksById = {for (final b in books) b.id: b};
+      for (final m in _plainInlineRefPattern.allMatches(text)) {
+        final rawBook = m.group(1)!;
+        final colonChapterStr = m.group(2);
+        final verseStartStr = m.group(3);
+        final verseEndStr = m.group(4);
+        final chapterOnlyStr = m.group(5);
 
-    for (final anchor in sortedAnchors) {
+        final normBook = _normalizeToken(rawBook);
+        final bookId = _plainTextAliases[normBook];
+        if (bookId == null) continue;
+        final book = booksById[bookId];
+        if (book == null) continue;
+
+        final isChapterOnly = colonChapterStr == null;
+        if (isChapterOnly) {
+          // Only auto-detect chapter-only refs when capitalized full canonical
+          // book name (or `Psalm`) to avoid false positives like `PS 5` or `job 2`.
+          if (!_isCapitalizedCanonicalBook(rawBook, book)) continue;
+          final chapter = int.tryParse(chapterOnlyStr ?? '');
+          if (chapter == null || chapter < 1 || chapter > book.chapterCount) {
+            continue;
+          }
+          candidates.add(
+            InlineVerseMatch(
+              start: m.start,
+              end: m.end,
+              anchor: VerseAnchor(
+                bookId: book.id,
+                bookName: book.name,
+                chapter: chapter,
+                verseStart: 0,
+              ),
+              matchedText: m.group(0)!,
+            ),
+          );
+          continue;
+        }
+
+        final chapter = int.tryParse(colonChapterStr);
+        final verseStart = int.tryParse(verseStartStr ?? '');
+        final parsedEnd =
+            verseEndStr != null ? int.tryParse(verseEndStr) : null;
+        if (chapter == null ||
+            chapter < 1 ||
+            chapter > book.chapterCount ||
+            verseStart == null ||
+            verseStart < 1) {
+          continue;
+        }
+
+        final maxVerse = kjvDb?.getChapterVerseCount(book.id, chapter) ?? 176;
+        if (verseStart > maxVerse) continue;
+
+        int? validEnd;
+        if (parsedEnd != null) {
+          if (parsedEnd < verseStart || parsedEnd > maxVerse) {
+            // Invalid or incomplete range (e.g. typing `5-1` on the way to `5-12`).
+            continue;
+          }
+          validEnd = parsedEnd > verseStart ? parsedEnd : null;
+        }
+
+        candidates.add(
+          InlineVerseMatch(
+            start: m.start,
+            end: m.end,
+            anchor: VerseAnchor(
+              bookId: book.id,
+              bookName: book.name,
+              chapter: chapter,
+              verseStart: verseStart,
+              verseEnd: validEnd,
+            ),
+            matchedText: m.group(0)!,
+          ),
+        );
+      }
+    }
+
+    // 2. Also match any explicit attached anchor displayLabels (exact canonical labels).
+    for (final anchor in attachedAnchors) {
       final label = anchor.displayLabel;
       if (label.isEmpty) continue;
       final pattern = RegExp(
-        '(?<![A-Za-z0-9])${RegExp.escape(label)}(?![A-Za-z0-9:])',
+        '(?<![A-Za-z0-9@])${RegExp.escape(label)}(?![A-Za-z0-9:]|\\s*[-–—]\\s*\\d)',
       );
       for (final m in pattern.allMatches(text)) {
-        _addIfNonOverlapping(
-          matches,
+        candidates.add(
           InlineVerseMatch(
             start: m.start,
             end: m.end,
@@ -566,44 +816,58 @@ class VerseMentionParser {
       }
     }
 
-    // 2. Also match any canonical `Book Chapter:Verse` present in body text.
-    if (books.isNotEmpty) {
-      for (final m in _inlineCanonicalPattern.allMatches(text)) {
-        final rawBook = m.group(1)!;
-        final chapter = int.tryParse(m.group(2) ?? '');
-        if (chapter == null || chapter < 1) continue;
+    // Prefer longer matches first when spans overlap (e.g. `Proverbs 13:1-4` over `Proverbs 13:1`).
+    candidates.sort((a, b) {
+      final lenCmp = (b.end - b.start).compareTo(a.end - a.start);
+      if (lenCmp != 0) return lenCmp;
+      return a.start.compareTo(b.start);
+    });
 
-        final book = _exactBookMatch(rawBook, books);
-        if (book == null || chapter > book.chapterCount) continue;
-
-        final verseStart = int.tryParse(m.group(3) ?? '');
-        final verseEnd = int.tryParse(m.group(4) ?? '');
-
-        final anchor = VerseAnchor(
-          bookId: book.id,
-          bookName: book.name,
-          chapter: chapter,
-          verseStart: verseStart ?? 0,
-          verseEnd:
-              (verseStart != null && verseEnd != null && verseEnd >= verseStart)
-                  ? verseEnd
-                  : null,
-        );
-
-        _addIfNonOverlapping(
-          matches,
-          InlineVerseMatch(
-            start: m.start,
-            end: m.end,
-            anchor: anchor,
-            matchedText: m.group(0)!,
-          ),
-        );
-      }
+    final matches = <InlineVerseMatch>[];
+    for (final candidate in candidates) {
+      _addIfNonOverlapping(matches, candidate);
     }
 
     matches.sort((a, b) => a.start.compareTo(b.start));
     return matches;
+  }
+
+  /// Extracts unique valid Scripture anchors written anywhere in [text] so notes
+  /// can automatically attach passages mentioned in the text box.
+  static List<VerseAnchor> extractAnchorsFromText({
+    required String text,
+    required List<BibleBook> books,
+    KjvDatabase? kjvDb,
+  }) {
+    final matches = findInlineVerseLinks(
+      text: text,
+      attachedAnchors: const [],
+      books: books,
+      kjvDb: kjvDb,
+    );
+    final unique = <VerseAnchor>[];
+    for (final m in matches) {
+      if (!unique.contains(m.anchor)) {
+        unique.add(m.anchor);
+      }
+    }
+    return unique;
+  }
+
+  static bool _isCapitalizedCanonicalBook(String rawBook, BibleBook book) {
+    final trimmed = rawBook.trim();
+    if (trimmed.isEmpty) return false;
+    final norm = _normalizeToken(trimmed);
+    final bookNorm = _normalizeToken(book.name);
+    final isFullCanonical = norm == bookNorm ||
+        (book.id == 19 && norm == 'psalm') ||
+        (book.id == 22 && norm == 'songofsongs');
+    if (!isFullCanonical) return false;
+    // Require first alphabetic character to be uppercase (e.g. `Psalm 23`, `1 Peter 2`).
+    final firstLetterMatch = RegExp(r'[A-Za-z]').firstMatch(trimmed);
+    if (firstLetterMatch == null) return false;
+    final letter = firstLetterMatch.group(0)!;
+    return letter == letter.toUpperCase();
   }
 
   static void _addIfNonOverlapping(
@@ -704,14 +968,6 @@ class VerseMentionParser {
     if (norm.isEmpty) return false;
     if (_aliases.containsKey(norm)) return true;
     return books.any((b) => _normalizeToken(b.name) == norm);
-  }
-
-  static BibleBook? _exactBookMatch(String rawBook, List<BibleBook> books) {
-    final norm = _normalizeToken(rawBook);
-    for (final b in books) {
-      if (_normalizeToken(b.name) == norm) return b;
-    }
-    return null;
   }
 
   static String _normalizeToken(String raw) {

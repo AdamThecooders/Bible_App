@@ -13,6 +13,7 @@ const List<String> noteCategories = [
 
 final selectedNoteCategoryProvider = StateProvider<String>((ref) => 'All');
 final notesSearchQueryProvider = StateProvider<String>((ref) => '');
+final notesSelectionActiveProvider = StateProvider<bool>((ref) => false);
 
 final activeNotesStreamProvider = StreamProvider<List<NoteWithAnchors>>((ref) {
   final db = ref.watch(appDatabaseProvider);

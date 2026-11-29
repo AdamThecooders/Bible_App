@@ -43,6 +43,7 @@ class ScripturePickerSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<VerseAnchor>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => FractionallySizedBox(
@@ -72,6 +73,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
   BibleBook? _selectedBook;
   int? _selectedChapter;
   int? _rangeStart;
+  int? _rangeEnd;
   late ScripturePickerStep _step;
 
   @override
@@ -152,6 +154,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                       if (_step == ScripturePickerStep.verse) {
                         _step = ScripturePickerStep.chapter;
                         _rangeStart = null;
+                        _rangeEnd = null;
                       } else {
                         _step = ScripturePickerStep.book;
                       }
@@ -240,6 +243,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             onTap: () => setState(() {
               _step = ScripturePickerStep.book;
               _rangeStart = null;
+              _rangeEnd = null;
             }),
           ),
           const Padding(
@@ -255,6 +259,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                 ? () => setState(() {
                       _step = ScripturePickerStep.chapter;
                       _rangeStart = null;
+                      _rangeEnd = null;
                     })
                 : null,
           ),
@@ -297,11 +302,11 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
           child: TextField(
             controller: _bookSearchController,
             decoration: InputDecoration(
-              hintText: 'Quick filter books (e.g. Psalms, John, 1 Peter)...',
+              hintText: 'Filter books',
               prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _bookSearchController.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
+                      icon: const Icon(Icons.close, size: 18),
                       onPressed: () {
                         _bookSearchController.clear();
                         setState(() {});
@@ -310,7 +315,12 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                   : null,
               isDense: true,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
               ),
             ),
             onChanged: (_) => setState(() {}),
@@ -424,6 +434,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                     _selectedBook = book;
                     _selectedChapter = null;
                     _rangeStart = null;
+                    _rangeEnd = null;
                     _step = ScripturePickerStep.chapter;
                   });
                 },
@@ -473,6 +484,7 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             setState(() {
               _selectedChapter = chapter;
               _rangeStart = null;
+              _rangeEnd = null;
               _step = ScripturePickerStep.verse;
             });
           },
@@ -489,6 +501,18 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
     int verseCount,
   ) {
     final palette = TestamentPalette.forTestamentCode(context, book.testament);
+    final selectedAnchor = _rangeStart != null
+        ? VerseAnchor(
+            bookId: book.id,
+            bookName: book.name,
+            chapter: chapter,
+            verseStart: _rangeStart!,
+            verseEnd: (_rangeEnd != null && _rangeEnd! > _rangeStart!)
+                ? _rangeEnd
+                : null,
+          )
+        : null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -518,19 +542,25 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                   );
                 },
               ),
-              if (widget.allowVerseRange && _rangeStart != null)
-                FilledButton(
-                  onPressed: () {
-                    Navigator.of(context).pop(
-                      VerseAnchor(
-                        bookId: book.id,
-                        bookName: book.name,
-                        chapter: chapter,
-                        verseStart: _rangeStart!,
-                      ),
-                    );
-                  },
-                  child: Text('Use v.$_rangeStart only'),
+              if (widget.allowVerseRange && selectedAnchor != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _rangeStart = null;
+                        _rangeEnd = null;
+                      }),
+                      child: const Text('Clear'),
+                    ),
+                    const SizedBox(width: 4),
+                    FilledButton.icon(
+                      key: const ValueKey('confirm_verse_range_button'),
+                      icon: const Icon(Icons.add_link, size: 18),
+                      onPressed: () => Navigator.of(context).pop(selectedAnchor),
+                      label: Text('Attach ${selectedAnchor.displayLabel}'),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -540,9 +570,13 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
               _rangeStart == null
-                  ? 'Tap a verse (tap once for single verse, or tap a second verse for a range)'
-                  : 'Selected start: v.$_rangeStart — tap an end verse or "Use v.$_rangeStart only"',
-              style: Theme.of(context).textTheme.bodySmall,
+                  ? 'Tap 1 verse, or start & end for a range'
+                  : _rangeEnd == null
+                      ? 'v.$_rangeStart selected — tap end verse or Attach'
+                      : '${selectedAnchor!.displayLabel} selected',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ),
         Expanded(
@@ -556,16 +590,25 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
             itemCount: verseCount,
             itemBuilder: (context, index) {
               final verse = index + 1;
-              final isSelectedStart = _rangeStart == verse;
+              final isBoundary = verse == _rangeStart || verse == _rangeEnd;
+              final isBetween = _rangeStart != null &&
+                  _rangeEnd != null &&
+                  verse > _rangeStart! &&
+                  verse < _rangeEnd!;
               return OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.zero,
-                  foregroundColor: isSelectedStart
-                      ? palette.onContainer
-                      : palette.accent,
-                  backgroundColor: isSelectedStart ? palette.container : null,
+                  foregroundColor: isBoundary
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : (isBetween ? palette.onContainer : palette.accent),
+                  backgroundColor: isBoundary
+                      ? palette.accent
+                      : (isBetween ? palette.container : null),
                   side: BorderSide(
-                    color: palette.accent.withValues(alpha: 0.4),
+                    color: palette.accent.withValues(
+                      alpha: (isBoundary || isBetween) ? 0.9 : 0.4,
+                    ),
+                    width: isBoundary ? 1.6 : 1,
                   ),
                 ),
                 onPressed: () {
@@ -582,22 +625,42 @@ class _ScripturePickerSheetState extends ConsumerState<ScripturePickerSheet> {
                   }
 
                   if (_rangeStart == null) {
-                    setState(() => _rangeStart = verse);
-                  } else if (verse < _rangeStart!) {
-                    setState(() => _rangeStart = verse);
+                    setState(() {
+                      _rangeStart = verse;
+                      _rangeEnd = null;
+                    });
+                  } else if (_rangeEnd == null) {
+                    if (verse == _rangeStart) {
+                      Navigator.of(context).pop(
+                        VerseAnchor(
+                          bookId: book.id,
+                          bookName: book.name,
+                          chapter: chapter,
+                          verseStart: verse,
+                        ),
+                      );
+                    } else if (verse > _rangeStart!) {
+                      setState(() => _rangeEnd = verse);
+                    } else {
+                      setState(() {
+                        _rangeEnd = _rangeStart;
+                        _rangeStart = verse;
+                      });
+                    }
                   } else {
-                    Navigator.of(context).pop(
-                      VerseAnchor(
-                        bookId: book.id,
-                        bookName: book.name,
-                        chapter: chapter,
-                        verseStart: _rangeStart!,
-                        verseEnd: verse == _rangeStart ? null : verse,
-                      ),
-                    );
+                    setState(() {
+                      _rangeStart = verse;
+                      _rangeEnd = null;
+                    });
                   }
                 },
-                child: Text('$verse'),
+                child: Text(
+                  '$verse',
+                  style: TextStyle(
+                    fontWeight:
+                        (isBoundary || isBetween) ? FontWeight.w700 : null,
+                  ),
+                ),
               );
             },
           ),

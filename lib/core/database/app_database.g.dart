@@ -58,6 +58,21 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     requiredDuringInsert: false,
     defaultValue: const Constant('General'),
   );
+  static const VerificationMeta _isPinnedMeta = const VerificationMeta(
+    'isPinned',
+  );
+  @override
+  late final GeneratedColumn<bool> isPinned = GeneratedColumn<bool>(
+    'is_pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _isImportedMeta = const VerificationMeta(
     'isImported',
   );
@@ -140,6 +155,7 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     title,
     body,
     category,
+    isPinned,
     isImported,
     sourceCode,
     createdAt,
@@ -190,6 +206,12 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
       context.handle(
         _categoryMeta,
         category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('is_pinned')) {
+      context.handle(
+        _isPinnedMeta,
+        isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
       );
     }
     if (data.containsKey('is_imported')) {
@@ -261,6 +283,10 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      isPinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned'],
+      )!,
       isImported: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_imported'],
@@ -300,6 +326,7 @@ class Note extends DataClass implements Insertable<Note> {
   final String title;
   final String body;
   final String category;
+  final bool isPinned;
   final bool isImported;
   final String? sourceCode;
   final DateTime createdAt;
@@ -312,6 +339,7 @@ class Note extends DataClass implements Insertable<Note> {
     required this.title,
     required this.body,
     required this.category,
+    required this.isPinned,
     required this.isImported,
     this.sourceCode,
     required this.createdAt,
@@ -329,6 +357,7 @@ class Note extends DataClass implements Insertable<Note> {
     map['title'] = Variable<String>(title);
     map['body'] = Variable<String>(body);
     map['category'] = Variable<String>(category);
+    map['is_pinned'] = Variable<bool>(isPinned);
     map['is_imported'] = Variable<bool>(isImported);
     if (!nullToAbsent || sourceCode != null) {
       map['source_code'] = Variable<String>(sourceCode);
@@ -349,6 +378,7 @@ class Note extends DataClass implements Insertable<Note> {
       title: Value(title),
       body: Value(body),
       category: Value(category),
+      isPinned: Value(isPinned),
       isImported: Value(isImported),
       sourceCode: sourceCode == null && nullToAbsent
           ? const Value.absent()
@@ -371,6 +401,7 @@ class Note extends DataClass implements Insertable<Note> {
       title: serializer.fromJson<String>(json['title']),
       body: serializer.fromJson<String>(json['body']),
       category: serializer.fromJson<String>(json['category']),
+      isPinned: serializer.fromJson<bool>(json['isPinned']),
       isImported: serializer.fromJson<bool>(json['isImported']),
       sourceCode: serializer.fromJson<String?>(json['sourceCode']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -388,6 +419,7 @@ class Note extends DataClass implements Insertable<Note> {
       'title': serializer.toJson<String>(title),
       'body': serializer.toJson<String>(body),
       'category': serializer.toJson<String>(category),
+      'isPinned': serializer.toJson<bool>(isPinned),
       'isImported': serializer.toJson<bool>(isImported),
       'sourceCode': serializer.toJson<String?>(sourceCode),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -403,6 +435,7 @@ class Note extends DataClass implements Insertable<Note> {
     String? title,
     String? body,
     String? category,
+    bool? isPinned,
     bool? isImported,
     Value<String?> sourceCode = const Value.absent(),
     DateTime? createdAt,
@@ -415,6 +448,7 @@ class Note extends DataClass implements Insertable<Note> {
     title: title ?? this.title,
     body: body ?? this.body,
     category: category ?? this.category,
+    isPinned: isPinned ?? this.isPinned,
     isImported: isImported ?? this.isImported,
     sourceCode: sourceCode.present ? sourceCode.value : this.sourceCode,
     createdAt: createdAt ?? this.createdAt,
@@ -429,6 +463,7 @@ class Note extends DataClass implements Insertable<Note> {
       title: data.title.present ? data.title.value : this.title,
       body: data.body.present ? data.body.value : this.body,
       category: data.category.present ? data.category.value : this.category,
+      isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       isImported: data.isImported.present
           ? data.isImported.value
           : this.isImported,
@@ -452,6 +487,7 @@ class Note extends DataClass implements Insertable<Note> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('category: $category, ')
+          ..write('isPinned: $isPinned, ')
           ..write('isImported: $isImported, ')
           ..write('sourceCode: $sourceCode, ')
           ..write('createdAt: $createdAt, ')
@@ -469,6 +505,7 @@ class Note extends DataClass implements Insertable<Note> {
     title,
     body,
     category,
+    isPinned,
     isImported,
     sourceCode,
     createdAt,
@@ -485,6 +522,7 @@ class Note extends DataClass implements Insertable<Note> {
           other.title == this.title &&
           other.body == this.body &&
           other.category == this.category &&
+          other.isPinned == this.isPinned &&
           other.isImported == this.isImported &&
           other.sourceCode == this.sourceCode &&
           other.createdAt == this.createdAt &&
@@ -499,6 +537,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
   final Value<String> title;
   final Value<String> body;
   final Value<String> category;
+  final Value<bool> isPinned;
   final Value<bool> isImported;
   final Value<String?> sourceCode;
   final Value<DateTime> createdAt;
@@ -512,6 +551,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
     this.title = const Value.absent(),
     this.body = const Value.absent(),
     this.category = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.isImported = const Value.absent(),
     this.sourceCode = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -526,6 +566,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
     required String title,
     required String body,
     this.category = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.isImported = const Value.absent(),
     this.sourceCode = const Value.absent(),
     required DateTime createdAt,
@@ -544,6 +585,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Expression<String>? title,
     Expression<String>? body,
     Expression<String>? category,
+    Expression<bool>? isPinned,
     Expression<bool>? isImported,
     Expression<String>? sourceCode,
     Expression<DateTime>? createdAt,
@@ -558,6 +600,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
       if (title != null) 'title': title,
       if (body != null) 'body': body,
       if (category != null) 'category': category,
+      if (isPinned != null) 'is_pinned': isPinned,
       if (isImported != null) 'is_imported': isImported,
       if (sourceCode != null) 'source_code': sourceCode,
       if (createdAt != null) 'created_at': createdAt,
@@ -574,6 +617,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Value<String>? title,
     Value<String>? body,
     Value<String>? category,
+    Value<bool>? isPinned,
     Value<bool>? isImported,
     Value<String?>? sourceCode,
     Value<DateTime>? createdAt,
@@ -588,6 +632,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
       title: title ?? this.title,
       body: body ?? this.body,
       category: category ?? this.category,
+      isPinned: isPinned ?? this.isPinned,
       isImported: isImported ?? this.isImported,
       sourceCode: sourceCode ?? this.sourceCode,
       createdAt: createdAt ?? this.createdAt,
@@ -615,6 +660,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
     }
     if (category.present) {
       map['category'] = Variable<String>(category.value);
+    }
+    if (isPinned.present) {
+      map['is_pinned'] = Variable<bool>(isPinned.value);
     }
     if (isImported.present) {
       map['is_imported'] = Variable<bool>(isImported.value);
@@ -648,6 +696,7 @@ class NotesCompanion extends UpdateCompanion<Note> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('category: $category, ')
+          ..write('isPinned: $isPinned, ')
           ..write('isImported: $isImported, ')
           ..write('sourceCode: $sourceCode, ')
           ..write('createdAt: $createdAt, ')
@@ -1590,6 +1639,21 @@ class $MockCloudNotesTable extends MockCloudNotes
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _isPinnedMeta = const VerificationMeta(
+    'isPinned',
+  );
+  @override
+  late final GeneratedColumn<bool> isPinned = GeneratedColumn<bool>(
+    'is_pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _anchorsJsonMeta = const VerificationMeta(
     'anchorsJson',
   );
@@ -1634,6 +1698,7 @@ class $MockCloudNotesTable extends MockCloudNotes
     title,
     body,
     category,
+    isPinned,
     anchorsJson,
     updatedAt,
     isDeleted,
@@ -1686,6 +1751,12 @@ class $MockCloudNotesTable extends MockCloudNotes
       );
     } else if (isInserting) {
       context.missing(_categoryMeta);
+    }
+    if (data.containsKey('is_pinned')) {
+      context.handle(
+        _isPinnedMeta,
+        isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
+      );
     }
     if (data.containsKey('anchors_json')) {
       context.handle(
@@ -1741,6 +1812,10 @@ class $MockCloudNotesTable extends MockCloudNotes
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      isPinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned'],
+      )!,
       anchorsJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}anchors_json'],
@@ -1768,6 +1843,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
   final String title;
   final String body;
   final String category;
+  final bool isPinned;
   final String anchorsJson;
   final DateTime updatedAt;
   final bool isDeleted;
@@ -1777,6 +1853,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
     required this.title,
     required this.body,
     required this.category,
+    required this.isPinned,
     required this.anchorsJson,
     required this.updatedAt,
     required this.isDeleted,
@@ -1789,6 +1866,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
     map['title'] = Variable<String>(title);
     map['body'] = Variable<String>(body);
     map['category'] = Variable<String>(category);
+    map['is_pinned'] = Variable<bool>(isPinned);
     map['anchors_json'] = Variable<String>(anchorsJson);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['is_deleted'] = Variable<bool>(isDeleted);
@@ -1802,6 +1880,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
       title: Value(title),
       body: Value(body),
       category: Value(category),
+      isPinned: Value(isPinned),
       anchorsJson: Value(anchorsJson),
       updatedAt: Value(updatedAt),
       isDeleted: Value(isDeleted),
@@ -1819,6 +1898,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
       title: serializer.fromJson<String>(json['title']),
       body: serializer.fromJson<String>(json['body']),
       category: serializer.fromJson<String>(json['category']),
+      isPinned: serializer.fromJson<bool>(json['isPinned']),
       anchorsJson: serializer.fromJson<String>(json['anchorsJson']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
@@ -1833,6 +1913,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
       'title': serializer.toJson<String>(title),
       'body': serializer.toJson<String>(body),
       'category': serializer.toJson<String>(category),
+      'isPinned': serializer.toJson<bool>(isPinned),
       'anchorsJson': serializer.toJson<String>(anchorsJson),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'isDeleted': serializer.toJson<bool>(isDeleted),
@@ -1845,6 +1926,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
     String? title,
     String? body,
     String? category,
+    bool? isPinned,
     String? anchorsJson,
     DateTime? updatedAt,
     bool? isDeleted,
@@ -1854,6 +1936,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
     title: title ?? this.title,
     body: body ?? this.body,
     category: category ?? this.category,
+    isPinned: isPinned ?? this.isPinned,
     anchorsJson: anchorsJson ?? this.anchorsJson,
     updatedAt: updatedAt ?? this.updatedAt,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -1865,6 +1948,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
       title: data.title.present ? data.title.value : this.title,
       body: data.body.present ? data.body.value : this.body,
       category: data.category.present ? data.category.value : this.category,
+      isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       anchorsJson: data.anchorsJson.present
           ? data.anchorsJson.value
           : this.anchorsJson,
@@ -1881,6 +1965,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('category: $category, ')
+          ..write('isPinned: $isPinned, ')
           ..write('anchorsJson: $anchorsJson, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('isDeleted: $isDeleted')
@@ -1895,6 +1980,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
     title,
     body,
     category,
+    isPinned,
     anchorsJson,
     updatedAt,
     isDeleted,
@@ -1908,6 +1994,7 @@ class MockCloudNote extends DataClass implements Insertable<MockCloudNote> {
           other.title == this.title &&
           other.body == this.body &&
           other.category == this.category &&
+          other.isPinned == this.isPinned &&
           other.anchorsJson == this.anchorsJson &&
           other.updatedAt == this.updatedAt &&
           other.isDeleted == this.isDeleted);
@@ -1919,6 +2006,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
   final Value<String> title;
   final Value<String> body;
   final Value<String> category;
+  final Value<bool> isPinned;
   final Value<String> anchorsJson;
   final Value<DateTime> updatedAt;
   final Value<bool> isDeleted;
@@ -1929,6 +2017,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
     this.title = const Value.absent(),
     this.body = const Value.absent(),
     this.category = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.anchorsJson = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -1940,6 +2029,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
     required String title,
     required String body,
     required String category,
+    this.isPinned = const Value.absent(),
     required String anchorsJson,
     required DateTime updatedAt,
     this.isDeleted = const Value.absent(),
@@ -1957,6 +2047,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
     Expression<String>? title,
     Expression<String>? body,
     Expression<String>? category,
+    Expression<bool>? isPinned,
     Expression<String>? anchorsJson,
     Expression<DateTime>? updatedAt,
     Expression<bool>? isDeleted,
@@ -1968,6 +2059,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
       if (title != null) 'title': title,
       if (body != null) 'body': body,
       if (category != null) 'category': category,
+      if (isPinned != null) 'is_pinned': isPinned,
       if (anchorsJson != null) 'anchors_json': anchorsJson,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (isDeleted != null) 'is_deleted': isDeleted,
@@ -1981,6 +2073,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
     Value<String>? title,
     Value<String>? body,
     Value<String>? category,
+    Value<bool>? isPinned,
     Value<String>? anchorsJson,
     Value<DateTime>? updatedAt,
     Value<bool>? isDeleted,
@@ -1992,6 +2085,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
       title: title ?? this.title,
       body: body ?? this.body,
       category: category ?? this.category,
+      isPinned: isPinned ?? this.isPinned,
       anchorsJson: anchorsJson ?? this.anchorsJson,
       updatedAt: updatedAt ?? this.updatedAt,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -2017,6 +2111,9 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
     if (category.present) {
       map['category'] = Variable<String>(category.value);
     }
+    if (isPinned.present) {
+      map['is_pinned'] = Variable<bool>(isPinned.value);
+    }
     if (anchorsJson.present) {
       map['anchors_json'] = Variable<String>(anchorsJson.value);
     }
@@ -2040,6 +2137,7 @@ class MockCloudNotesCompanion extends UpdateCompanion<MockCloudNote> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('category: $category, ')
+          ..write('isPinned: $isPinned, ')
           ..write('anchorsJson: $anchorsJson, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('isDeleted: $isDeleted, ')
@@ -5485,6 +5583,7 @@ typedef $$NotesTableCreateCompanionBuilder =
       required String title,
       required String body,
       Value<String> category,
+      Value<bool> isPinned,
       Value<bool> isImported,
       Value<String?> sourceCode,
       required DateTime createdAt,
@@ -5500,6 +5599,7 @@ typedef $$NotesTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String> body,
       Value<String> category,
+      Value<bool> isPinned,
       Value<bool> isImported,
       Value<String?> sourceCode,
       Value<DateTime> createdAt,
@@ -5539,6 +5639,11 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5607,6 +5712,11 @@ class $$NotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isImported => $composableBuilder(
     column: $table.isImported,
     builder: (column) => ColumnOrderings(column),
@@ -5661,6 +5771,9 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPinned =>
+      $composableBuilder(column: $table.isPinned, builder: (column) => column);
 
   GeneratedColumn<bool> get isImported => $composableBuilder(
     column: $table.isImported,
@@ -5720,6 +5833,7 @@ class $$NotesTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<bool> isImported = const Value.absent(),
                 Value<String?> sourceCode = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -5733,6 +5847,7 @@ class $$NotesTableTableManager
                 title: title,
                 body: body,
                 category: category,
+                isPinned: isPinned,
                 isImported: isImported,
                 sourceCode: sourceCode,
                 createdAt: createdAt,
@@ -5748,6 +5863,7 @@ class $$NotesTableTableManager
                 required String title,
                 required String body,
                 Value<String> category = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<bool> isImported = const Value.absent(),
                 Value<String?> sourceCode = const Value.absent(),
                 required DateTime createdAt,
@@ -5761,6 +5877,7 @@ class $$NotesTableTableManager
                 title: title,
                 body: body,
                 category: category,
+                isPinned: isPinned,
                 isImported: isImported,
                 sourceCode: sourceCode,
                 createdAt: createdAt,
@@ -6275,6 +6392,7 @@ typedef $$MockCloudNotesTableCreateCompanionBuilder =
       required String title,
       required String body,
       required String category,
+      Value<bool> isPinned,
       required String anchorsJson,
       required DateTime updatedAt,
       Value<bool> isDeleted,
@@ -6287,6 +6405,7 @@ typedef $$MockCloudNotesTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String> body,
       Value<String> category,
+      Value<bool> isPinned,
       Value<String> anchorsJson,
       Value<DateTime> updatedAt,
       Value<bool> isDeleted,
@@ -6324,6 +6443,11 @@ class $$MockCloudNotesTableFilterComposer
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6377,6 +6501,11 @@ class $$MockCloudNotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get anchorsJson => $composableBuilder(
     column: $table.anchorsJson,
     builder: (column) => ColumnOrderings(column),
@@ -6416,6 +6545,9 @@ class $$MockCloudNotesTableAnnotationComposer
 
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPinned =>
+      $composableBuilder(column: $table.isPinned, builder: (column) => column);
 
   GeneratedColumn<String> get anchorsJson => $composableBuilder(
     column: $table.anchorsJson,
@@ -6467,6 +6599,7 @@ class $$MockCloudNotesTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<String> anchorsJson = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -6477,6 +6610,7 @@ class $$MockCloudNotesTableTableManager
                 title: title,
                 body: body,
                 category: category,
+                isPinned: isPinned,
                 anchorsJson: anchorsJson,
                 updatedAt: updatedAt,
                 isDeleted: isDeleted,
@@ -6489,6 +6623,7 @@ class $$MockCloudNotesTableTableManager
                 required String title,
                 required String body,
                 required String category,
+                Value<bool> isPinned = const Value.absent(),
                 required String anchorsJson,
                 required DateTime updatedAt,
                 Value<bool> isDeleted = const Value.absent(),
@@ -6499,6 +6634,7 @@ class $$MockCloudNotesTableTableManager
                 title: title,
                 body: body,
                 category: category,
+                isPinned: isPinned,
                 anchorsJson: anchorsJson,
                 updatedAt: updatedAt,
                 isDeleted: isDeleted,

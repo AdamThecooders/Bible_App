@@ -1,13 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/database/kjv_database.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../../core/verse_link/verse_mention_parser.dart';
 
-/// Distinct link color helper so Scripture links clearly stand out from body text.
+/// Distinct link color mapped directly to the app's primary accent color.
 Color verseLinkColor(BuildContext context) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  return isDark ? const Color(0xFF64B5F6) : const Color(0xFF1565C0);
+  return Theme.of(context).colorScheme.primary;
 }
 
 TextStyle verseLinkTextStyle(BuildContext context, TextStyle? base) {
@@ -27,10 +27,12 @@ class VerseLinkTextEditingController extends TextEditingController {
   VerseLinkTextEditingController({
     super.text,
     required this.books,
+    this.kjvDb,
     List<VerseAnchor> anchors = const [],
   }) : _anchors = List<VerseAnchor>.from(anchors);
 
   final List<BibleBook> books;
+  final KjvDatabase? kjvDb;
   List<VerseAnchor> _anchors;
 
   void updateAnchors(List<VerseAnchor> anchors, {bool notify = true}) {
@@ -55,6 +57,7 @@ class VerseLinkTextEditingController extends TextEditingController {
       text: fullText,
       attachedAnchors: _anchors,
       books: books,
+      kjvDb: kjvDb,
     );
 
     final activeMention = selection.isValid && selection.isCollapsed
@@ -132,6 +135,7 @@ class VerseLinkRichText extends StatefulWidget {
     required this.text,
     required this.anchors,
     required this.books,
+    this.kjvDb,
     required this.onAnchorTap,
     this.style,
     this.maxLines,
@@ -141,6 +145,7 @@ class VerseLinkRichText extends StatefulWidget {
   final String text;
   final List<VerseAnchor> anchors;
   final List<BibleBook> books;
+  final KjvDatabase? kjvDb;
   final ValueChanged<VerseAnchor> onAnchorTap;
   final TextStyle? style;
   final int? maxLines;
@@ -176,6 +181,7 @@ class _VerseLinkRichTextState extends State<VerseLinkRichText> {
       text: widget.text,
       attachedAnchors: widget.anchors,
       books: widget.books,
+      kjvDb: widget.kjvDb,
     );
 
     if (matches.isEmpty) {

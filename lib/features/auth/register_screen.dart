@@ -150,36 +150,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               decoration: const InputDecoration(
                 labelText: 'Display Name',
                 prefixIcon: Icon(Icons.badge_outlined),
-                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _contactController,
               keyboardType: _channel == OtpChannel.email
                   ? TextInputType.emailAddress
                   : TextInputType.phone,
               decoration: InputDecoration(
-                labelText: _channel == OtpChannel.email
-                    ? 'Email Address'
-                    : 'Mobile Number',
-                hintText: _channel == OtpChannel.email
-                    ? 'reader@example.com'
-                    : '+15551234567',
+                labelText: _channel == OtpChannel.email ? 'Email' : 'Phone',
                 prefixIcon: Icon(
                   _channel == OtpChannel.email ? Icons.email : Icons.phone,
                 ),
-                border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _passwordController,
               obscureText: true,
               decoration: const InputDecoration(
-                labelText: 'Password (min 6 characters)',
+                labelText: 'Password',
                 prefixIcon: Icon(Icons.lock_outline),
-                border: OutlineInputBorder(),
               ),
             ),
             if (_error != null) ...[

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
+import '../../core/database/kjv_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../../core/verse_link/verse_mention_parser.dart';
@@ -20,6 +21,8 @@ class _EditorSnapshot {
     required this.body,
     required this.titleSelection,
     required this.bodySelection,
+    required this.manualAnchors,
+    required this.dismissedAutoAnchors,
     required this.anchors,
   });
 
@@ -27,6 +30,8 @@ class _EditorSnapshot {
   final String body;
   final TextSelection titleSelection;
   final TextSelection bodySelection;
+  final List<VerseAnchor> manualAnchors;
+  final Set<VerseAnchor> dismissedAutoAnchors;
   final List<VerseAnchor> anchors;
 
   bool sameContent(_EditorSnapshot other) {
@@ -64,6 +69,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final FocusNode _bodyFocusNode = FocusNode();
   late final List<BibleBook> _books;
   late String _category;
+  late bool _isPinned;
+  late DateTime _lastUpdatedLocal;
+  late List<VerseAnchor> _manualAnchors;
+  late Set<VerseAnchor> _dismissedAutoAnchors;
   late List<VerseAnchor> _anchors;
 
   String? _noteId;
@@ -97,18 +106,39 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void initState() {
     super.initState();
     final existing = widget.existingNote;
+    final kjvDb = ref.read(kjvDatabaseProvider);
     _noteId = existing?.note.id;
-    _books = ref.read(kjvDatabaseProvider).getBooks();
+    _books = kjvDb.getBooks();
     _category = existing?.note.category ?? noteCategories.first;
-    _anchors = List<VerseAnchor>.from(
-      existing?.anchors ?? widget.initialAnchors,
-    );
+    _isPinned = existing?.note.isPinned ?? false;
+    _lastUpdatedLocal = (existing?.note.updatedAt ?? DateTime.now()).toLocal();
     _lastTitleText = existing?.note.title ?? '';
     _lastBodyText = existing?.note.body ?? '';
+
+    final seedAnchors = List<VerseAnchor>.from(
+      existing?.anchors ?? widget.initialAnchors,
+    );
+    final initialDetected = _detectAnchorsInFields(
+      title: _lastTitleText,
+      body: _lastBodyText,
+      kjvDb: kjvDb,
+    );
+    _manualAnchors = [
+      for (final a in seedAnchors)
+        if (!initialDetected.contains(a)) a,
+    ];
+    _dismissedAutoAnchors = <VerseAnchor>{};
+    _anchors = _mergeAnchors(
+      manual: _manualAnchors,
+      detected: initialDetected,
+      dismissed: _dismissedAutoAnchors,
+    );
+
     _titleController = TextEditingController(text: _lastTitleText);
     _bodyController = VerseLinkTextEditingController(
       text: _lastBodyText,
       books: _books,
+      kjvDb: kjvDb,
       anchors: _anchors,
     );
     _undoStack.add(_captureSnapshot());
@@ -128,11 +158,81 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     super.dispose();
   }
 
+  List<VerseAnchor> _detectAnchorsInFields({
+    required String title,
+    required String body,
+    required KjvDatabase kjvDb,
+  }) {
+    final detected = <VerseAnchor>[];
+    for (final fieldText in [title, body]) {
+      if (fieldText.trim().isEmpty) continue;
+      final found = VerseMentionParser.extractAnchorsFromText(
+        text: fieldText,
+        books: _books,
+        kjvDb: kjvDb,
+      );
+      for (final anchor in found) {
+        if (!detected.contains(anchor)) {
+          detected.add(anchor);
+        }
+      }
+    }
+    return detected;
+  }
+
+  List<VerseAnchor> _mergeAnchors({
+    required List<VerseAnchor> manual,
+    required List<VerseAnchor> detected,
+    required Set<VerseAnchor> dismissed,
+  }) {
+    final merged = <VerseAnchor>[];
+    for (final a in manual) {
+      if (!merged.contains(a)) merged.add(a);
+    }
+    for (final a in detected) {
+      if (!dismissed.contains(a) && !merged.contains(a)) {
+        merged.add(a);
+      }
+    }
+    return merged;
+  }
+
+  bool _sameAnchorList(List<VerseAnchor> a, List<VerseAnchor> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  bool _refreshAutoAnchors({
+    required String title,
+    required String body,
+    required KjvDatabase kjvDb,
+  }) {
+    final detected = _detectAnchorsInFields(
+      title: title,
+      body: body,
+      kjvDb: kjvDb,
+    );
+    final merged = _mergeAnchors(
+      manual: _manualAnchors,
+      detected: detected,
+      dismissed: _dismissedAutoAnchors,
+    );
+    if (_sameAnchorList(_anchors, merged)) return false;
+    _anchors = merged;
+    _bodyController.updateAnchors(_anchors, notify: false);
+    return true;
+  }
+
   _EditorSnapshot _captureSnapshot() => _EditorSnapshot(
         title: _titleController.text,
         body: _bodyController.text,
         titleSelection: _titleController.selection,
         bodySelection: _bodyController.selection,
+        manualAnchors: List<VerseAnchor>.from(_manualAnchors),
+        dismissedAutoAnchors: Set<VerseAnchor>.from(_dismissedAutoAnchors),
         anchors: List<VerseAnchor>.from(_anchors),
       );
 
@@ -189,6 +289,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _restoreSnapshot(_EditorSnapshot snapshot) {
     _isApplyingProgrammaticEdit = true;
     try {
+      _manualAnchors = List<VerseAnchor>.from(snapshot.manualAnchors);
+      _dismissedAutoAnchors =
+          Set<VerseAnchor>.from(snapshot.dismissedAutoAnchors);
       _anchors = List<VerseAnchor>.from(snapshot.anchors);
       _lastTitleText = snapshot.title;
       _lastBodyText = snapshot.body;
@@ -256,13 +359,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _inFlightDraftSave = completer.future;
     try {
       final db = ref.read(appDatabaseProvider);
+      final kjvDb = ref.read(kjvDatabaseProvider);
+      final title = _titleController.text.trim();
+      final body = _bodyController.text;
+      _refreshAutoAnchors(title: title, body: body, kjvDb: kjvDb);
       final savedId = await db.upsertNote(
         id: _noteId,
         ownerId: widget.existingNote?.note.ownerId,
-        title: _titleController.text.trim(),
-        body: _bodyController.text,
+        title: title,
+        body: body,
         category: _category,
         anchors: List<VerseAnchor>.from(_anchors),
+        isPinned: _isPinned,
       );
       _noteId = savedId;
       if (widget.linkedBookmarkId != null) {
@@ -272,7 +380,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         );
       }
       if (mounted) {
-        setState(() => _hasPersistedDraft = true);
+        setState(() {
+          _hasPersistedDraft = true;
+          _lastUpdatedLocal = DateTime.now();
+        });
       }
     } finally {
       completer.complete();
@@ -288,11 +399,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (text == _lastTitleText) return;
 
     final delta = text.length - _lastTitleText.length;
-    final endsWithBoundary =
-        delta == 1 && text.isNotEmpty && RegExp(r'\s').hasMatch(text[text.length - 1]);
+    final endsWithBoundary = delta == 1 &&
+        text.isNotEmpty &&
+        RegExp(r'\s').hasMatch(text[text.length - 1]);
     _lastTitleText = text;
     _hasUserEdited = true;
 
+    _refreshAutoAnchors(
+      title: text,
+      body: _bodyController.text,
+      kjvDb: ref.read(kjvDatabaseProvider),
+    );
     _recordHistory(
       field: 'title',
       deltaSign: delta.sign,
@@ -311,8 +428,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final isDeleting = delta < 0;
     _lastBodyText = text;
 
+    final kjvDb = ref.read(kjvDatabaseProvider);
+    var anchorsChanged = false;
     if (textChanged) {
       _hasUserEdited = true;
+      anchorsChanged = _refreshAutoAnchors(
+        title: _titleController.text,
+        body: text,
+        kjvDb: kjvDb,
+      );
       final endsWithBoundary = delta == 1 &&
           text.isNotEmpty &&
           RegExp(r'[\s\n]').hasMatch(text[text.length - 1]);
@@ -327,7 +451,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
     final selection = _bodyController.selection;
     if (!selection.isValid || !selection.isCollapsed) {
-      if (_activeMention != null || _cursorLinkMatch != null || textChanged) {
+      if (_activeMention != null ||
+          _cursorLinkMatch != null ||
+          textChanged ||
+          anchorsChanged) {
         setState(() {
           _activeMention = null;
           _suggestions = const [];
@@ -338,9 +465,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
 
     final cursor = selection.baseOffset;
-    final kjvDb = ref.read(kjvDatabaseProvider);
 
-    // 1. Auto-convert completed `@book ch:verse ` mentions when typing (never while backspacing).
     if (!isDeleting && textChanged) {
       final autoCommit = VerseMentionParser.tryAutoCommit(
         text: text,
@@ -358,7 +483,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       }
     }
 
-    // 2. Detect active `@` mention and build 3-step guided suggestions (max 3: Book -> Chapter -> Verse).
     final active = VerseMentionParser.detectActiveMention(text, cursor);
     if (active != null) {
       final results = VerseMentionParser.suggest(
@@ -375,12 +499,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return;
     }
 
-    // 3. If cursor sits inside a colored inline verse link, offer one-tap jump.
     InlineVerseMatch? tappedLink;
     final links = VerseMentionParser.findInlineVerseLinks(
       text: text,
       attachedAnchors: _anchors,
       books: _books,
+      kjvDb: kjvDb,
     );
     for (final link in links) {
       if (cursor >= link.start && cursor <= link.end) {
@@ -392,7 +516,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (_activeMention != null ||
         _suggestions.isNotEmpty ||
         _cursorLinkMatch?.anchor != tappedLink?.anchor ||
-        textChanged) {
+        textChanged ||
+        anchorsChanged) {
       setState(() {
         _activeMention = null;
         _suggestions = const [];
@@ -408,8 +533,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final text = _bodyController.text;
     final after = text.substring(active.end);
 
-    // Stage 1 (Book) -> `@BookName ` (shows Chapters).
-    // Stage 2 (Chapter) -> `@BookName Chapter:` (shows Verses).
     if (!suggestion.isFinalVerse) {
       final token = suggestion.insertionToken;
       final newText = text.substring(0, active.start) + token + after;
@@ -455,7 +578,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return;
     }
 
-    // Stage 3 (Verse) -> commit linked verse reference and attach anchor.
     final anchor = suggestion.anchor!;
     final label = anchor.displayLabel;
     final needsSpace = after.isEmpty || !RegExp(r'^[\s.,;!?)]').hasMatch(after);
@@ -476,11 +598,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     required int newCursorOffset,
     required VerseAnchor anchor,
   }) {
+    final kjvDb = ref.read(kjvDatabaseProvider);
     _isApplyingProgrammaticEdit = true;
     try {
-      if (!_anchors.contains(anchor)) {
-        _anchors.add(anchor);
+      _dismissedAutoAnchors.remove(anchor);
+      final detected = _detectAnchorsInFields(
+        title: _titleController.text,
+        body: newText,
+        kjvDb: kjvDb,
+      );
+      if (!detected.contains(anchor) && !_manualAnchors.contains(anchor)) {
+        _manualAnchors.add(anchor);
       }
+      _anchors = _mergeAnchors(
+        manual: _manualAnchors,
+        detected: detected,
+        dismissed: _dismissedAutoAnchors,
+      );
       _lastBodyText = newText;
       _bodyController.updateAnchors(_anchors, notify: false);
       _bodyController.value = TextEditingValue(
@@ -513,23 +647,100 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final anchor = await ScripturePickerSheet.show(
       context,
       allowVerseRange: true,
-      title: 'Attach Scripture Anchor',
+      title: 'Attach Verse',
     );
     if (!mounted) return;
-    if (anchor != null && !_anchors.contains(anchor)) {
-      _hasUserEdited = true;
-      setState(() {
-        _anchors.add(anchor);
-        _bodyController.updateAnchors(_anchors);
-        _hasPersistedDraft = false;
-      });
-      _recordHistory(field: 'anchor', forceNewCheckpoint: true);
-      _scheduleAutoSave();
+    if (anchor != null) {
+      final kjvDb = ref.read(kjvDatabaseProvider);
+      _dismissedAutoAnchors.remove(anchor);
+      final alreadyAttached = _anchors.contains(anchor);
+      if (!_manualAnchors.contains(anchor)) {
+        _manualAnchors.add(anchor);
+      }
+      final detected = _detectAnchorsInFields(
+        title: _titleController.text,
+        body: _bodyController.text,
+        kjvDb: kjvDb,
+      );
+      final updated = _mergeAnchors(
+        manual: _manualAnchors,
+        detected: detected,
+        dismissed: _dismissedAutoAnchors,
+      );
+      if (!alreadyAttached || !_sameAnchorList(_anchors, updated)) {
+        _hasUserEdited = true;
+        setState(() {
+          _anchors = updated;
+          _bodyController.updateAnchors(_anchors);
+          _hasPersistedDraft = false;
+        });
+        _recordHistory(field: 'anchor', forceNewCheckpoint: true);
+        _scheduleAutoSave();
+      }
     }
     if (bodyHadFocus && !_isPreviewMode) {
       _bodyFocusNode.requestFocus();
     } else if (!titleHadFocus) {
       FocusScope.of(context).unfocus();
+    }
+  }
+
+  Future<void> _pickCategory() async {
+    final bodyHadFocus = _bodyFocusNode.hasFocus;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        final theme = Theme.of(sheetCtx);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Text(
+                    'Category',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                for (final cat in noteCategories)
+                  ListTile(
+                    leading: Icon(
+                      _category == cat
+                          ? Icons.check_circle
+                          : Icons.folder_outlined,
+                      size: 20,
+                      color: _category == cat
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    title: Text(cat),
+                    onTap: () => Navigator.of(sheetCtx).pop(cat),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    if (chosen != null && chosen != _category) {
+      _hasUserEdited = true;
+      setState(() {
+        _category = chosen;
+        _hasPersistedDraft = false;
+      });
+      _scheduleAutoSave();
+    }
+    if (bodyHadFocus && !_isPreviewMode) {
+      _bodyFocusNode.requestFocus();
     }
   }
 
@@ -553,19 +764,26 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       kjvDb: kjvDb,
     );
 
-    final mergedAnchors = List<VerseAnchor>.from(_anchors);
+    final title = _titleController.text.trim();
+    final body = resolved.text.trim();
+    final detected = _detectAnchorsInFields(
+      title: title,
+      body: body,
+      kjvDb: kjvDb,
+    );
+    final mergedAnchors = _mergeAnchors(
+      manual: _manualAnchors,
+      detected: detected,
+      dismissed: _dismissedAutoAnchors,
+    );
     for (final a in resolved.anchors) {
       if (!mergedAnchors.contains(a)) {
         mergedAnchors.add(a);
       }
     }
 
-    final title = _titleController.text.trim();
-    final body = resolved.text.trim();
     if (title.isEmpty && body.isEmpty && mergedAnchors.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a title or note content.')),
-      );
+      if (mounted) Navigator.of(context).pop(_noteId);
       return;
     }
 
@@ -579,6 +797,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         body: body,
         category: _category,
         anchors: mergedAnchors,
+        isPinned: _isPinned,
       );
       _noteId = savedId;
       if (widget.linkedBookmarkId != null) {
@@ -602,9 +821,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete Note?'),
-        content: const Text(
-          'This note will be removed locally and marked for deletion when synced.',
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
@@ -640,69 +856,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
-  Widget _buildEditorToolbar(ThemeData theme) {
-    return Material(
-      color: theme.colorScheme.surfaceContainerLowest,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-            ),
-          ),
-        ),
-        child: Focus(
-          canRequestFocus: false,
-          descendantsAreFocusable: false,
-          child: Row(
-            children: [
-              IconButton(
-                key: const ValueKey('note_undo_button'),
-                tooltip: 'Undo',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.undo, size: 20),
-                onPressed: _canUndo ? _undo : null,
-              ),
-              IconButton(
-                key: const ValueKey('note_redo_button'),
-                tooltip: 'Redo',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.redo, size: 20),
-                onPressed: _canRedo ? _redo : null,
-              ),
-              const Spacer(),
-              if (_hasPersistedDraft)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline,
-                      size: 15,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Draft saved',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                )
-              else if (_hasUserEdited && _hasAnyContent())
-                Text(
-                  'Auto-saving draft...',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              const SizedBox(width: 8),
-            ],
-          ),
-        ),
-      ),
-    );
+  static String _formatMetaTime(DateTime local) {
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$minute $period';
   }
 
   Widget _buildBottomSuggestionsBar(ThemeData theme, Color linkColor) {
@@ -722,16 +880,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       descendantsAreFocusable: false,
       child: Material(
         key: const ValueKey('verse_suggestions_bottom_bar'),
-        elevation: 6,
-        color: theme.colorScheme.surfaceContainerLow,
+        elevation: 4,
+        color: theme.colorScheme.surfaceContainerLowest,
         child: SafeArea(
           top: false,
           child: Container(
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
+                top: BorderSide(color: theme.colorScheme.outlineVariant),
               ),
             ),
             child: Column(
@@ -739,7 +895,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                   child: Row(
                     children: [
                       Icon(Icons.link, size: 15, color: linkColor),
@@ -748,25 +904,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         'Insert Scripture Link',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: linkColor,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          stageLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSecondaryContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      Text(
+                        stageLabel,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -784,8 +930,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         onTap: () => _selectSuggestion(suggestion),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 14,
+                            vertical: 9,
                           ),
                           child: Row(
                             children: [
@@ -813,10 +959,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     color: suggestion.isFinalVerse
                                         ? linkColor
-                                        : (suggestion.book.testament == 'NT'
-                                            ? palette.accent
-                                            : theme.colorScheme.onSurface),
-                                    fontWeight: FontWeight.w700,
+                                        : theme.colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -855,6 +999,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final linkColor = verseLinkColor(context);
+    final surfaceColor = theme.colorScheme.surfaceContainerLowest;
 
     return PopScope(
       canPop: false,
@@ -863,32 +1008,71 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         await _handleExitPop();
       },
       child: Scaffold(
+        backgroundColor: surfaceColor,
         appBar: AppBar(
-          title: Text(_isEditing ? 'Edit Study Note' : 'New Study Note'),
+          backgroundColor: surfaceColor,
+          leading: BackButton(onPressed: _handleExitPop),
           actions: [
-            IconButton(
-              tooltip: _isPreviewMode
-                  ? 'Edit Note'
-                  : 'Read with Clickable Links',
-              icon: Icon(
-                _isPreviewMode
-                    ? Icons.edit_outlined
-                    : Icons.visibility_outlined,
-              ),
-              onPressed: () =>
-                  setState(() => _isPreviewMode = !_isPreviewMode),
-            ),
-            if (_isEditing)
-              IconButton(
-                tooltip: 'Delete Note',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _saving ? null : _deleteNote,
-              ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(
-                onPressed: _saving ? null : _saveNote,
-                child: const Text('Save'),
+            Focus(
+              canRequestFocus: false,
+              descendantsAreFocusable: false,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: const ValueKey('note_undo_button'),
+                    tooltip: 'Undo',
+                    icon: const Icon(Icons.undo_rounded, size: 22),
+                    onPressed: _canUndo ? _undo : null,
+                  ),
+                  IconButton(
+                    key: const ValueKey('note_redo_button'),
+                    tooltip: 'Redo',
+                    icon: const Icon(Icons.redo_rounded, size: 22),
+                    onPressed: _canRedo ? _redo : null,
+                  ),
+                  IconButton(
+                    key: const ValueKey('note_pin_button'),
+                    tooltip: _isPinned ? 'Unpin' : 'Pin',
+                    icon: Icon(
+                      _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 20,
+                      color: _isPinned ? theme.colorScheme.primary : null,
+                    ),
+                    onPressed: () {
+                      _hasUserEdited = true;
+                      setState(() {
+                        _isPinned = !_isPinned;
+                        _hasPersistedDraft = false;
+                      });
+                      _scheduleAutoSave();
+                    },
+                  ),
+                  IconButton(
+                    tooltip: _isPreviewMode ? 'Edit' : 'Read links',
+                    icon: Icon(
+                      _isPreviewMode
+                          ? Icons.edit_outlined
+                          : Icons.visibility_outlined,
+                      size: 20,
+                    ),
+                    onPressed: () =>
+                        setState(() => _isPreviewMode = !_isPreviewMode),
+                  ),
+                  if (_isEditing)
+                    IconButton(
+                      tooltip: 'Delete',
+                      icon: const Icon(Icons.delete_outline_rounded, size: 21),
+                      onPressed: _saving ? null : _deleteNote,
+                    ),
+                  IconButton(
+                    key: const ValueKey('note_save_button'),
+                    tooltip: 'Save',
+                    icon: const Icon(Icons.check_rounded, size: 24),
+                    onPressed: _saving ? null : _saveNote,
+                  ),
+                  const SizedBox(width: 4),
+                ],
               ),
             ),
           ],
@@ -896,10 +1080,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         body: TextFieldTapRegion(
           child: Column(
             children: [
-              _buildEditorToolbar(theme),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -908,91 +1091,142 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         controller: _titleController,
                         focusNode: _titleFocusNode,
                         textCapitalization: TextCapitalization.sentences,
-                        style: theme.textTheme.titleLarge,
-                        decoration: const InputDecoration(
-                          labelText: 'Title (optional — drafts auto-save)',
-                          hintText: 'e.g., The Good Shepherd',
-                          border: OutlineInputBorder(),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Title',
+                          hintStyle: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: theme.colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.55),
+                          ),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Text('Category', style: theme.textTheme.labelLarge),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (final cat in noteCategories)
-                            ChoiceChip(
-                              label: Text(cat),
-                              selected: _category == cat,
-                              onSelected: (_) {
-                                _hasUserEdited = true;
-                                setState(() {
-                                  _category = cat;
-                                  _hasPersistedDraft = false;
-                                });
-                                _scheduleAutoSave();
-                              },
+                      const SizedBox(height: 4),
+                      Focus(
+                        canRequestFocus: false,
+                        descendantsAreFocusable: false,
+                        child: Row(
+                          children: [
+                            InkWell(
+                              key: const ValueKey('note_category_selector'),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: _pickCategory,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: theme
+                                            .colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.6),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _category,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                        color: theme
+                                            .colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.arrow_drop_down,
+                                      size: 16,
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                        ],
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              child: Text(
+                                '|',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _hasPersistedDraft
+                                  ? 'Saved'
+                                  : _formatMetaTime(_lastUpdatedLocal),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Linked Scripture Passages',
-                            style: theme.textTheme.labelLarge,
-                          ),
-                          TextButton.icon(
-                            icon: const Icon(Icons.add_link),
-                            label: const Text('Attach Verse'),
-                            onPressed: _attachVerse,
-                          ),
-                        ],
-                      ),
-                      if (_anchors.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                          ),
-                          child: Text(
-                            'No Scripture passages attached yet. Tap "Attach Verse" or type @Exodus in your notes.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                      const SizedBox(height: 8),
+                      Focus(
+                        canRequestFocus: false,
+                        descendantsAreFocusable: false,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             for (var i = 0; i < _anchors.length; i++)
                               InputChip(
-                                avatar: Icon(
-                                  Icons.menu_book,
-                                  size: 16,
-                                  color: linkColor,
-                                ),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                side: BorderSide.none,
                                 label: Text(
                                   _anchors[i].displayLabel,
-                                  style: TextStyle(
-                                    color: linkColor,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color:
+                                        theme.colorScheme.onPrimaryContainer,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                tooltip: 'Tap to read in KJV Reader',
+                                deleteIconColor:
+                                    theme.colorScheme.onPrimaryContainer,
                                 onPressed: () => _jumpToAnchor(_anchors[i]),
                                 onDeleted: () {
+                                  final removed = _anchors[i];
+                                  final kjvDb = ref.read(kjvDatabaseProvider);
+                                  final detected = _detectAnchorsInFields(
+                                    title: _titleController.text,
+                                    body: _bodyController.text,
+                                    kjvDb: kjvDb,
+                                  );
                                   _hasUserEdited = true;
+                                  _manualAnchors.remove(removed);
+                                  if (detected.contains(removed)) {
+                                    _dismissedAutoAnchors.add(removed);
+                                  }
                                   setState(() {
-                                    _anchors.removeAt(i);
+                                    _anchors = _mergeAnchors(
+                                      manual: _manualAnchors,
+                                      detected: detected,
+                                      dismissed: _dismissedAutoAnchors,
+                                    );
                                     _bodyController.updateAnchors(_anchors);
                                     _hasPersistedDraft = false;
                                   });
@@ -1003,25 +1237,50 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   _scheduleAutoSave();
                                 },
                               ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: Icon(
+                                Icons.add_link,
+                                size: 16,
+                                color: linkColor,
+                              ),
+                              label: Text(
+                                'Attach Verse',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: linkColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              onPressed: _attachVerse,
+                            ),
                           ],
                         ),
-                      const SizedBox(height: 16),
+                      ),
                       Focus(
                         canRequestFocus: false,
                         descendantsAreFocusable: false,
                         child: (!_isPreviewMode && _cursorLinkMatch != null)
                             ? Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.only(top: 8),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: ActionChip(
+                                    visualDensity: VisualDensity.compact,
                                     avatar: Icon(
                                       Icons.open_in_new,
-                                      size: 16,
+                                      size: 15,
                                       color: linkColor,
                                     ),
                                     label: Text(
-                                      'Open ${_cursorLinkMatch!.anchor.displayLabel} in KJV Reader',
+                                      'Open ${_cursorLinkMatch!.anchor.displayLabel}',
                                       style: TextStyle(
                                         color: linkColor,
                                         fontWeight: FontWeight.w600,
@@ -1035,22 +1294,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                               )
                             : const SizedBox.shrink(),
                       ),
+                      const SizedBox(height: 10),
                       if (_isPreviewMode)
                         Container(
                           key: const ValueKey('note_body_preview'),
-                          constraints: const BoxConstraints(minHeight: 200),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                            color: theme.colorScheme.surface,
-                          ),
+                          constraints: const BoxConstraints(minHeight: 300),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
                           child: _bodyController.text.trim().isEmpty
                               ? Text(
-                                  'No note content yet.',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                  'Nothing written yet.',
+                                  style: theme.textTheme.bodyLarge?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 )
@@ -1058,8 +1311,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   text: _bodyController.text,
                                   anchors: _anchors,
                                   books: _books,
-                                  style: theme.textTheme.bodyLarge
-                                      ?.copyWith(height: 1.5),
+                                  kjvDb: ref.read(kjvDatabaseProvider),
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontSize: 16,
+                                    height: 1.65,
+                                  ),
                                   onAnchorTap: _jumpToAnchor,
                                 ),
                         )
@@ -1069,14 +1325,27 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           controller: _bodyController,
                           focusNode: _bodyFocusNode,
                           textCapitalization: TextCapitalization.sentences,
-                          minLines: 8,
+                          minLines: 14,
                           maxLines: null,
-                          decoration: const InputDecoration(
-                            labelText: 'Study Notes',
-                            hintText:
-                                'Write reflections... Type @ to choose Book → Chapter → Verse',
-                            alignLabelWithHint: true,
-                            border: OutlineInputBorder(),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 16,
+                            height: 1.65,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Start writing...',
+                            hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 16,
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.5),
+                            ),
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.only(
+                              top: 4,
+                              bottom: 48,
+                            ),
                           ),
                         ),
                     ],

@@ -16,6 +16,7 @@ class Notes extends Table {
   TextColumn get title => text()();
   TextColumn get body => text()();
   TextColumn get category => text().withDefault(const Constant('General'))();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   BoolColumn get isImported => boolean().withDefault(const Constant(false))();
   TextColumn get sourceCode => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
@@ -60,6 +61,7 @@ class MockCloudNotes extends Table {
   TextColumn get title => text()();
   TextColumn get body => text()();
   TextColumn get category => text()();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   TextColumn get anchorsJson => text()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
@@ -238,7 +240,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -259,6 +261,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.createTable(verseBookmarks);
           }
+          if (from < 5) {
+            await m.addColumn(notes, notes.isPinned);
+            await m.addColumn(mockCloudNotes, mockCloudNotes.isPinned);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
@@ -272,7 +278,10 @@ class AppDatabase extends _$AppDatabase {
   }) {
     final query = select(notes)
       ..where((n) => n.isDeleted.equals(false))
-      ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]);
+      ..orderBy([
+        (n) => OrderingTerm.desc(n.isPinned),
+        (n) => OrderingTerm.desc(n.updatedAt),
+      ]);
 
     if (onlyImported) {
       query.where((n) => n.isImported.equals(true));
@@ -304,7 +313,10 @@ class AppDatabase extends _$AppDatabase {
   Future<List<NoteWithAnchors>> getAllActiveNotes() async {
     final noteRows = await (select(notes)
           ..where((n) => n.isDeleted.equals(false))
-          ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
+          ..orderBy([
+            (n) => OrderingTerm.desc(n.isPinned),
+            (n) => OrderingTerm.desc(n.updatedAt),
+          ]))
         .get();
     final grouped = await _loadAnchorsForNotes(
       noteRows.map((n) => n.id).toList(growable: false),
@@ -359,6 +371,7 @@ class AppDatabase extends _$AppDatabase {
     required String body,
     required String category,
     required List<VerseAnchor> anchors,
+    bool? isPinned,
   }) async {
     final noteId = id ?? _uuid.v4();
     final nowUtc = DateTime.now().toUtc();
@@ -375,6 +388,7 @@ class AppDatabase extends _$AppDatabase {
             title: title.trim(),
             body: body.trim(),
             category: Value(category),
+            isPinned: Value(isPinned ?? false),
             createdAt: nowUtc,
             updatedAt: nowUtc,
             syncStatus: const Value('pending'),
@@ -387,6 +401,7 @@ class AppDatabase extends _$AppDatabase {
             title: Value(title.trim()),
             body: Value(body.trim()),
             category: Value(category),
+            isPinned: Value(isPinned ?? existing.isPinned),
             updatedAt: Value(nowUtc),
             syncStatus: const Value('pending'),
           ),
@@ -401,17 +416,68 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Soft-deletes a note so offline deletions never collide during cloud sync.
-  Future<void> softDeleteNote(String noteId) async {
+  Future<void> softDeleteNote(String noteId) => softDeleteNotes([noteId]);
+
+  /// Bulk soft-deletes selected notes in a single offline-safe transaction.
+  Future<void> softDeleteNotes(Iterable<String> noteIds) async {
+    final ids = noteIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return;
     final nowUtc = DateTime.now().toUtc();
     await transaction(() async {
-      await (update(notes)..where((n) => n.id.equals(noteId))).write(
+      await (update(notes)..where((n) => n.id.isIn(ids))).write(
         NotesCompanion(
           isDeleted: const Value(true),
           updatedAt: Value(nowUtc),
           syncStatus: const Value('pending'),
         ),
       );
-      await _enqueueSync(noteId: noteId, operation: 'delete', nowUtc: nowUtc);
+      for (final noteId in ids) {
+        await _enqueueSync(noteId: noteId, operation: 'delete', nowUtc: nowUtc);
+      }
+    });
+  }
+
+  /// Bulk updates the category for selected notes and queues them for cloud sync.
+  Future<void> setNotesCategory(
+    Iterable<String> noteIds,
+    String category,
+  ) async {
+    final ids = noteIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return;
+    final nowUtc = DateTime.now().toUtc();
+    await transaction(() async {
+      await (update(notes)..where((n) => n.id.isIn(ids))).write(
+        NotesCompanion(
+          category: Value(category),
+          updatedAt: Value(nowUtc),
+          syncStatus: const Value('pending'),
+        ),
+      );
+      for (final noteId in ids) {
+        await _enqueueSync(noteId: noteId, operation: 'upsert', nowUtc: nowUtc);
+      }
+    });
+  }
+
+  /// Bulk pins or unpins selected notes and queues them for cloud sync.
+  Future<void> setNotesPinned(
+    Iterable<String> noteIds,
+    bool isPinned,
+  ) async {
+    final ids = noteIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return;
+    final nowUtc = DateTime.now().toUtc();
+    await transaction(() async {
+      await (update(notes)..where((n) => n.id.isIn(ids))).write(
+        NotesCompanion(
+          isPinned: Value(isPinned),
+          updatedAt: Value(nowUtc),
+          syncStatus: const Value('pending'),
+        ),
+      );
+      for (final noteId in ids) {
+        await _enqueueSync(noteId: noteId, operation: 'upsert', nowUtc: nowUtc);
+      }
     });
   }
 
@@ -464,6 +530,7 @@ class AppDatabase extends _$AppDatabase {
     required DateTime updatedAt,
     required bool isDeleted,
     required List<VerseAnchor> anchors,
+    bool isPinned = false,
     bool isImported = false,
     String? sourceCode,
   }) async {
@@ -483,6 +550,7 @@ class AppDatabase extends _$AppDatabase {
             title: title,
             body: body,
             category: Value(category),
+            isPinned: Value(isPinned),
             isImported: Value(isImported),
             sourceCode: Value(sourceCode),
             createdAt: remoteUtc,
@@ -498,6 +566,7 @@ class AppDatabase extends _$AppDatabase {
             title: Value(title),
             body: Value(body),
             category: Value(category),
+            isPinned: Value(isPinned),
             isImported: Value(isImported || existing.isImported),
             sourceCode: Value(sourceCode ?? existing.sourceCode),
             updatedAt: Value(remoteUtc),

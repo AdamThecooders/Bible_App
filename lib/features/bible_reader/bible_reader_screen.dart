@@ -285,26 +285,21 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${readerState.book.name} ${readerState.chapter}',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                      color: readerState.book.testament == 'NT'
-                          ? testamentPalette.accent
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        'King James Version (KJV)',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          '${readerState.book.name} ${readerState.chapter}',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: readerState.book.testament == 'NT'
+                                ? testamentPalette.accent
+                                : null,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -320,13 +315,13 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                               : 'Old Testament',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: testamentPalette.onContainer,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   for (final verse in readerState.verses)
                     _VerseTile(
                       key: _verseKeys[verse.verse],
@@ -340,6 +335,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                         context,
                         readerState.book,
                         verse,
+                        chapterVerses: readerState.verses,
                         bookmark: bookmarkedVerses[verse.verse],
                         linkedNotes:
                             linkedNotesByVerse[verse.verse] ?? const [],
@@ -384,17 +380,14 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
     BuildContext context,
     BibleBook book,
     BibleVerse verse, {
+    required List<BibleVerse> chapterVerses,
     VerseBookmark? bookmark,
     List<NoteWithAnchors> linkedNotes = const [],
   }) {
-    final anchor = VerseAnchor(
-      bookId: book.id,
-      bookName: book.name,
-      chapter: verse.chapter,
-      verseStart: verse.verse,
-    );
     final db = ref.read(appDatabaseProvider);
     final palette = TestamentPalette.forTestamentCode(context, book.testament);
+    final maxVerse =
+        chapterVerses.isNotEmpty ? chapterVerses.last.verse : verse.verse;
 
     showModalBottomSheet<void>(
       context: context,
@@ -402,8 +395,25 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
       builder: (sheetCtx) {
         final theme = Theme.of(sheetCtx);
         var currentBookmark = bookmark;
+        var rangeEnd = verse.verse;
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
+            final currentAnchor = VerseAnchor(
+              bookId: book.id,
+              bookName: book.name,
+              chapter: verse.chapter,
+              verseStart: verse.verse,
+              verseEnd: rangeEnd > verse.verse ? rangeEnd : null,
+            );
+            final selectedVerses = chapterVerses
+                .where((v) => v.verse >= verse.verse && v.verse <= rangeEnd)
+                .toList(growable: false);
+            final previewText = selectedVerses.length <= 1
+                ? verse.text
+                : selectedVerses
+                    .map((v) => '${v.verse} ${v.text}')
+                    .join(' ');
+
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
@@ -415,7 +425,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${anchor.displayLabel} (KJV)',
+                            currentAnchor.displayLabel,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: palette.accent,
@@ -438,7 +448,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                               setSheetState(() => currentBookmark = null);
                             } else {
                               final saved = await db.upsertBookmark(
-                                anchor: anchor,
+                                anchor: currentAnchor,
                                 noteId: linkedNotes.isNotEmpty
                                     ? linkedNotes.first.note.id
                                     : null,
@@ -449,10 +459,61 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                         ),
                       ],
                     ),
+                    if (verse.verse < maxVerse) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Text(
+                            'Connected verses:',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.outlined(
+                            key: const ValueKey('reader_range_minus'),
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 16,
+                            tooltip: 'Remove last verse from range',
+                            onPressed: rangeEnd > verse.verse
+                                ? () => setSheetState(() => rangeEnd--)
+                                : null,
+                            icon: const Icon(Icons.remove),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              rangeEnd > verse.verse
+                                  ? 'v.${verse.verse}–$rangeEnd'
+                                  : 'v.${verse.verse}',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                          IconButton.outlined(
+                            key: const ValueKey('reader_range_plus'),
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 16,
+                            tooltip: 'Include next verse in range',
+                            onPressed: rangeEnd < maxVerse
+                                ? () => setSheetState(() => rangeEnd++)
+                                : null,
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
-                    Text(
-                      verse.text,
-                      style: theme.textTheme.bodyMedium,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 160),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          previewText,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
                     ),
                     if (linkedNotes.isNotEmpty) ...[
                       const SizedBox(height: 14),
@@ -496,13 +557,13 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                           label: const Text('Add Note'),
                           onPressed: () async {
                             final bm = currentBookmark ??
-                                await db.upsertBookmark(anchor: anchor);
+                                await db.upsertBookmark(anchor: currentAnchor);
                             if (sheetCtx.mounted) {
                               Navigator.of(sheetCtx).pop();
                             }
                             if (mounted) {
                               _openNoteEditor(
-                                initialAnchors: [anchor],
+                                initialAnchors: [currentAnchor],
                                 linkedBookmarkId: bm.id,
                               );
                             }
@@ -525,7 +586,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                               setSheetState(() => currentBookmark = null);
                             } else {
                               final saved = await db.upsertBookmark(
-                                anchor: anchor,
+                                anchor: currentAnchor,
                                 noteId: linkedNotes.isNotEmpty
                                     ? linkedNotes.first.note.id
                                     : null,
@@ -541,7 +602,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                             await Clipboard.setData(
                               ClipboardData(
                                 text:
-                                    '${anchor.displayLabel} (KJV) — ${verse.text}',
+                                    '${currentAnchor.displayLabel} (KJV) — $previewText',
                               ),
                             );
                             if (sheetCtx.mounted) {
@@ -550,8 +611,9 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content:
-                                      Text('Copied ${anchor.displayLabel}'),
+                                  content: Text(
+                                    'Copied ${currentAnchor.displayLabel}',
+                                  ),
                                 ),
                               );
                             }
@@ -618,14 +680,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                       data: (items) {
                         if (items.isEmpty) {
                           return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                'No bookmarked verses yet.\nTap any verse in the KJV Reader to bookmark it and link study notes.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                            child: Text(
+                              'No bookmarks yet',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           );
@@ -989,15 +1047,13 @@ class _ChapterFooterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
-      elevation: 2,
-      color: theme.colorScheme.surface,
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLowest,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
         ),
         child: Row(
@@ -1006,7 +1062,7 @@ class _ChapterFooterBar extends StatelessWidget {
             TextButton.icon(
               onPressed: state.hasPreviousChapter ? onPrevious : null,
               icon: const Icon(Icons.chevron_left),
-              label: const Text('Previous'),
+              label: const Text('Prev'),
             ),
             InkWell(
               borderRadius: BorderRadius.circular(12),
@@ -1015,7 +1071,7 @@ class _ChapterFooterBar extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 child: Text(
-                  'Ch. ${state.chapter} of ${state.book.chapterCount}',
+                  'Ch. ${state.chapter} / ${state.book.chapterCount}',
                   style: theme.textTheme.labelLarge,
                 ),
               ),

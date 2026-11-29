@@ -235,7 +235,7 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Offline — reconnect to search readers or manage friend requests.',
+                      'Offline',
                       style: TextStyle(color: theme.colorScheme.onErrorContainer),
                     ),
                   ),
@@ -252,11 +252,11 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _runSearch(),
                 decoration: InputDecoration(
-                  hintText: 'Find friends by display name or exact email...',
-                  prefixIcon: const Icon(Icons.person_search_outlined),
+                  hintText: 'Search name or email',
+                  prefixIcon: const Icon(Icons.person_search_outlined, size: 20),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(Icons.close, size: 18),
                           onPressed: () {
                             _searchController.clear();
                             setState(() {
@@ -267,7 +267,19 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
                           },
                         )
                       : null,
-                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -303,11 +315,12 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
           ),
           const SizedBox(height: 6),
           if (_searchResults.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text(
-                  'No matching readers found. Try another display name or their exact registered email.',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No readers found',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             )
@@ -356,7 +369,7 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       )
-                    : const Text('Wants to connect on KJV Bible App'),
+                    : null,
                 onTap: () => context.push('/friends/${entry.profile.uid}'),
                 trailing: Wrap(
                   spacing: 4,
@@ -421,12 +434,12 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
         ),
         const SizedBox(height: 6),
         if (friends.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Center(
               child: Text(
-                'No friends added yet. Search by display name or exact email above to add friends, browse their Public note codes, and chat.',
-                style: theme.textTheme.bodyMedium?.copyWith(
+                'No friends yet',
+                style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -448,13 +461,13 @@ class _FriendsTabState extends ConsumerState<FriendsTab> {
                   ),
                 ),
                 title: Text(entry.profile.displayName),
-                subtitle: Text(
-                  entry.profile.bio.isNotEmpty
-                      ? entry.profile.bio
-                      : 'Tap to view Public note codes',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                subtitle: entry.profile.bio.isNotEmpty
+                    ? Text(
+                        entry.profile.bio,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : null,
                 onTap: () => context.push('/friends/${entry.profile.uid}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

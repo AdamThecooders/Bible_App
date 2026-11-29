@@ -256,18 +256,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          profile.email ?? profile.phone ?? 'Verified Reader',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        if ((profile.email ?? profile.phone) != null)
+                          Text(
+                            profile.email ?? profile.phone!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
                       ],
                     ),
-                  ),
-                  Chip(
-                    label: Text(session.isMock ? 'Mock' : 'Firebase'),
-                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),
@@ -276,7 +273,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 controller: _nameController,
                 decoration: const InputDecoration(
                   labelText: 'Display Name',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 10),
@@ -285,8 +281,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 maxLines: 2,
                 decoration: const InputDecoration(
                   labelText: 'Bio',
-                  hintText: 'Bible study notes & favorite passages',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 10),
@@ -295,7 +289,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: FilledButton(
                   onPressed:
                       _savingProfile ? null : () => _saveProfile(profile),
-                  child: Text(_savingProfile ? 'Saving...' : 'Save Profile'),
+                  child: Text(_savingProfile ? 'Saving...' : 'Save'),
                 ),
               ),
               const Divider(height: 28),
@@ -304,22 +298,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   leading: Icon(
                     syncState.isSyncing ? Icons.sync : Icons.cloud_done_outlined,
                   ),
-                  title: const Text('Cloud Notes Sync'),
+                  title: const Text('Cloud Sync'),
                   subtitle: Text(
                     syncState.lastError != null
-                        ? 'Sync issue: ${syncState.lastError}'
-                        : (pendingCount > 0
-                            ? '$pendingCount pending local change(s)'
-                            : (syncState.lastSyncedAt != null
-                                ? 'Last synced: ${syncState.lastSyncedAt!.toLocal()}'
-                                : 'All synced')),
+                        ? 'Sync failed'
+                        : (pendingCount > 0 ? '$pendingCount pending' : 'Synced'),
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: syncState.isSyncing
                         ? null
                         : () =>
                             ref.read(syncServiceProvider.notifier).syncNow(),
-                    child: const Text('Sync Now'),
+                    child: const Text('Sync'),
                   ),
                 ),
               ),
@@ -330,12 +320,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Text(
                     'My Note Codes',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.add),
-                    label: const Text('Share Notes'),
+                    label: const Text('Share'),
                     onPressed: () => context.push('/share'),
                   ),
                 ],
@@ -348,14 +338,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 error: (e, _) => Text('Error loading codes: $e'),
                 data: (codes) {
                   if (codes.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'No note share codes yet. Tap "Share Notes" to package notes into a shareable code.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'No share codes yet',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     );
@@ -445,11 +433,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 14),
               OutlinedButton.icon(
                 icon: const Icon(Icons.lock_reset),
-                label: Text(
-                  ref.watch(authRepositoryProvider).usesVerificationLinks
-                      ? 'Reset Password via Email Link'
-                      : 'Change Password via OTP',
-                ),
+                label: const Text('Reset Password'),
                 onPressed: () => context.push('/auth/forgot-password'),
               ),
               const SizedBox(height: 8),

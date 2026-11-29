@@ -143,13 +143,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ? TextInputType.emailAddress
                   : TextInputType.phone,
               decoration: InputDecoration(
-                labelText: _channel == OtpChannel.email
-                    ? 'Registered Email'
-                    : 'Registered Mobile Number',
+                labelText: _channel == OtpChannel.email ? 'Email' : 'Phone',
                 prefixIcon: Icon(
                   _channel == OtpChannel.email ? Icons.email : Icons.phone,
                 ),
-                border: const OutlineInputBorder(),
               ),
             ),
             if (_error != null) ...[

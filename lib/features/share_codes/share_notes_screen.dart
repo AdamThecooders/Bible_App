@@ -162,7 +162,7 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'Existing share code — each note can only have one share code. Manage or delete codes in Profile.',
+              'Existing share code',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -275,19 +275,15 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
                 controller: _titleController,
                 enabled: hasUnsharedNotes,
                 decoration: const InputDecoration(
-                  labelText: 'Pack Title (optional)',
-                  hintText: 'e.g., Psalms of Comfort',
-                  border: OutlineInputBorder(),
+                  labelText: 'Title (optional)',
                 ),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Public Visibility'),
+                title: const Text('Public'),
                 subtitle: Text(
-                  _isPublic
-                      ? 'Visible on your profile to friends (Rule 5).'
-                      : 'Private — only people with the exact code can import.',
+                  _isPublic ? 'Visible to friends' : 'Private — code required',
                 ),
                 value: _isPublic,
                 onChanged: hasUnsharedNotes
@@ -298,7 +294,7 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Every note already has a share code. Tap a note below to view or copy its code, or manage codes in Profile.',
+                    'Every note already has a share code.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

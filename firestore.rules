@@ -58,6 +58,7 @@ rules_version = '2';
 //      - anchors: list (required, 0..50 VerseAnchor maps)
 //      - updatedAt: timestamp (required)
 //      - isDeleted: bool (required)
+//      - isPinned: bool (optional, defaults to false for backwards compatibility)
 //
 // 5. Collection: shared_note_packs
 //    Document ID: {code} (share code string, 4..32 chars, e.g., KJV-7X92-AB)
@@ -352,7 +353,7 @@ service cloud.firestore {
     }
 
     function isValidNote(data, uid, noteId) {
-      return hasOnlyAllowedFields(['id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted']) &&
+      return hasOnlyAllowedFields(['id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted', 'isPinned']) &&
         hasRequiredFields(['id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted']) &&
         validStringLength(noteId, 1, 128) &&
         validStringLength(data.id, 1, 128) &&
@@ -366,7 +367,8 @@ service cloud.firestore {
         data.anchors.size() <= 50 &&
         (data.anchors.size() == 0 || isValidVerseAnchor(data.anchors[0])) &&
         data.updatedAt is timestamp &&
-        data.isDeleted is bool;
+        data.isDeleted is bool &&
+        (!('isPinned' in data) || data.isPinned is bool);
     }
 
     function isValidSharedNotePack(data, code) {

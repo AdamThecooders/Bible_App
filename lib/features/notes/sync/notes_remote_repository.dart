@@ -13,6 +13,7 @@ class RemoteNotePayload {
     required this.title,
     required this.body,
     required this.category,
+    this.isPinned = false,
     required this.anchors,
     required this.updatedAt,
     required this.isDeleted,
@@ -23,6 +24,7 @@ class RemoteNotePayload {
   final String title;
   final String body;
   final String category;
+  final bool isPinned;
   final List<VerseAnchor> anchors;
   final DateTime updatedAt;
   final bool isDeleted;
@@ -37,6 +39,7 @@ class RemoteNotePayload {
       'category': cleanCategory.isEmpty
           ? 'General'
           : _clampString(cleanCategory, 40),
+      'isPinned': isPinned,
       'anchors': anchors
           .take(50)
           .map((a) => a.toJson())
@@ -64,6 +67,7 @@ class RemoteNotePayload {
       title: (row['title'] as String?) ?? '',
       body: (row['body'] as String?) ?? '',
       category: (row['category'] as String?) ?? 'General',
+      isPinned: (row['isPinned'] as bool?) ?? false,
       anchors: rawAnchors
           .whereType<Map>()
           .map((e) => VerseAnchor.fromJson(Map<String, dynamic>.from(e)))
@@ -101,6 +105,7 @@ class MockNotesRemoteRepository implements NotesRemoteRepository {
               title: p.title,
               body: p.body,
               category: p.category,
+              isPinned: Value(p.isPinned),
               anchorsJson: jsonEncode(p.anchors.map((a) => a.toJson()).toList()),
               updatedAt: p.updatedAt.toUtc(),
               isDeleted: Value(p.isDeleted),
@@ -128,6 +133,7 @@ class MockNotesRemoteRepository implements NotesRemoteRepository {
         title: r.title,
         body: r.body,
         category: r.category,
+        isPinned: r.isPinned,
         anchors: list
             .map((e) => VerseAnchor.fromJson(e as Map<String, dynamic>))
             .toList(growable: false),

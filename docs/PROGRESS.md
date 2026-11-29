@@ -1,15 +1,15 @@
 # Project Progress & Handoff
 
-**Last updated:** 2026-11-22
+**Last updated:** 2026-11-29
 **Resume with:** "Use the handoff skill and continue development."
 
 ## Status
 
 | Phase | Modules | Status |
 | :--- | :--- | :--- |
-| Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
-| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 tests pass, cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Added `@` inline verse-mention autocomplete (`@exodu3:14`, `@1peter`) with colored inline links in Notes. |
-| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity)** — `flutter analyze` clean (0 issues), **28/28** tests pass, debug APK built & installed on `emulator-5554`. Ready for two-/three-account live Firebase emulator validation. |
+| Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 + v2/v3 UX unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
+| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 tests pass, cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Enforced 1 share code per note (`noteIds` deployed in `firestore.rules`) and upgraded `@` mentions + plain-text auto-attach for connected verses. |
+| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity + v2 APK Uploaded)** — `flutter analyze` clean (0 issues), **38/38** tests pass. Added connected-verse attachment (`Proverbs 13:1-4`), automatic text-box verse attaching, and long-press multi-select (change category, pin/unpin, bulk delete) in Notes. |
 
 ## Key Decisions
 - **Initial Backend Decision (Superseded for Live Mode): Supabase free tier** was originally implemented behind repository abstractions alongside `MockAuthRepository` (`'123456'`). Removed `supabase_flutter`, `supabase_auth_repository.dart`, `supabase/`, and `docs/SUPABASE_SETUP.md` once Firebase migration completed.
@@ -22,7 +22,16 @@
   - **Privacy-Preserving Discovery:** Added `displayNameLower` to `public_profiles/{uid}` (non-PII prefix search) and a non-listable `email_lookups/{sha256Email}` collection (`allow get: if isAuthenticated(); allow list: if false;`, using `crypto: ^3.0.6`) so friends can be found by display name or exact email without leaking email PII.
   - **Deterministic Pair/DM IDs:** `friendships/{minUid_maxUid}` and `conversations/dm_{minUid_maxUid}` prevent duplicate friend requests/DMs and allow O(1) Firestore security rule friendship verification (`isAcceptedFriendship`). Group chats use `gc_<uuid>` with `memberIds` array, `lastReadAt` per-user timestamps, and append-only `messages` subcollection.
   - **Navigation Layout:** Kept 5-tab `NavigationBar` (`Bible | Search | Notes | Social | Profile`) and upgraded `/social` (`SocialHubScreen`) into a 3-tab hub (`Chats | Friends | Codes`) with unread chat & incoming friend request badges, plus gated routes `/friends/:uid`, `/chat/new-group`, and `/chat/:conversationId`.
-- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 4` in `app_data.db` with `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
+- **v2 UX & Data Integrity Decisions (2026-11-22, commits `ba624d8` & `794c6c1`, `version: 2.0.0+2`):**
+  - **One Share Code Per Note:** Added `noteIds` to `shared_note_packs/{code}` (required on `create`, immutable on `update` in `firestore.rules`, backwards-compatible legacy content-signature fallback for older packs). Repositories reject duplicates, `ShareNotesScreen` locks already-shared notes with a `View Code` action, and `ProfileScreen` supports revoking/deleting a code so a note can be re-shared later.
+  - **Guided 3-Step Bottom `@` Suggestions, Draft Auto-Save & Undo/Redo:** Updated `VerseMentionParser` to suggest `Book → Chapter → Verse` (max 3 items, pinned bottom bar above keyboard, concise labels without full-verse dump); fixed editor focus/keyboard retention on link & backspace via persistent `FocusNode`s, fixed widget slots, and `TextFieldTapRegion`; added debounced + `PopScope` exit auto-save for untitled drafts (`title: ''` displayed as *Untitled Draft*) and snapshot-based Undo/Redo buttons.
+  - **Distinct Testament Colors & Offline Verse Bookmarks:** Added `TestamentPalette` (warm bronze OT vs. deep teal NT) across Reader, Search, Picker, Bookmarks, and Suggestions; added Drift v4 `VerseBookmarks` table (`${bookId}_${chapter}_${verseStart}`) bidirectionally linked to Study Notes (100% offline).
+- **Notes Connected Verses, Auto-Attach & Multi-Select (2026-11-29):**
+  - **Connected Verses (`Proverbs 13:1-4`):** Upgraded `VerseMentionParser` (`@Proverbs 13:1-` / `@Proverbs 13:5-1` prefix range suggestions & auto-commit), `ScripturePickerSheet` (highlighted connected-verse grid with confirm CTA and reverse-tap swap, `useRootNavigator: true`), and `BibleReaderScreen` (`Connected verses` `-`/`+` stepper in verse actions sheet for notes/bookmarks/copy).
+  - **Automatic Text-Box Verse Attachment:** Added `VerseMentionParser.extractAnchorsFromText` & upgraded `findInlineVerseLinks` (longest-first book+safe-alias alternation validated against `KjvDatabase`, rejecting out-of-range/incomplete ranges and English stopwords like `is`/`am`/`he`/`so`/`PS 5`). `NoteEditorScreen` automatically attaches/updates verses written in Title or Body while keeping manual anchors and user-dismissed chips (`×`) cleanly separated and Undo/Redo-safe.
+  - **Long-Press Multi-Select & Pinning:** Upgraded Drift `AppDatabase` to `schemaVersion = 5` adding `isPinned` to `Notes` & `MockCloudNotes`, pinned-first ordering (`isPinned DESC, updatedAt DESC`), and atomic transactional bulk methods (`setNotesPinned`, `setNotesCategory`, `softDeleteNotes`). Added long-press multi-select in `NotesScreen` (top `< N selected` + Select All checkmark, right-aligned circular checkboxes, bottom `Pin | Move | Delete` bar replacing `AppShell` nav while active) + Pin toggle in `NoteEditorScreen`. Synced optional `isPinned` in `RemoteNotePayload`, `SyncService`, and `firestore.rules`.
+  - **Minimalist UI & Consistent 3+1 Color Palette (2026-11-29):** Unified `AppTheme` (`AppColors` & `TestamentPalette`) around 3 main colors (neutral canvas/surface, neutral ink, primary calm blue `#1E6CE0`/`#6EA8FE`) + 1 sub color (warm amber/bronze `#9A6B2F`/`#D8B27A`). Redesigned `NotesScreen` (pill search bar, `All ▾` category dropdown, borderless white cards with `• Category  Time`, bottom multi-select action bar) and `NoteEditorScreen` (spacious borderless Title + large body canvas, `• Category | Time` meta row, Undo/Redo/Save directly in AppBar). Trimmed verbose copy, debug chips, and heavy borders across Reader, Search, Picker, Offline banner, Social, Profile, Share/Import, and Auth screens.
+- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 5` in `app_data.db` with `Notes.isPinned`, `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
 - **State/Routing:** `flutter_riverpod` + `go_router` (`StatefulShellRoute` with Bible/Search/Notes/Social/Profile tabs; Auth Gate redirects gated routes to `/auth/login` with `intendedRoute`).
 - **UI imports:** `package:material_ui/material_ui.dart` (required by Flutter 3.50.1; `flutter/material.dart` is deprecated).
 
@@ -50,7 +59,8 @@
     - Enforced **1 share code per note** across `firestore.rules` (deployed live, immutable `noteIds` on `shared_note_packs/{code}`), `FirebaseShareCodeRepository`, `MockShareCodeRepository`, `ShareNotesScreen` (`View Code` lock on already-shared notes), and added share code `Delete` in `ProfileScreen`.
     - Added clickable separate **Book** & **Chapter** selectors (Reader AppBar/footer, `ScripturePickerSheet` breadcrumbs + book filter, `SearchScreen` Book/Chapter FTS5 filters), distinct **New Testament** teal vs **Old Testament** bronze `TestamentPalette`, offline `VerseBookmarks` (Drift v4) bidirectionally linked to Study Notes, **auto-save untitled drafts** (debounced + on exit), **Undo/Redo** toolbar buttons, and **3-step guided bottom suggestions** (`Book → Chapter → Verse`, max 3).
   - `flutter analyze`: **0 issues**.
-  - `flutter test`: **33/33 passed** (including `ux_enhancements_test.dart` & updated `verse_mention_test.dart`).
+  - `flutter test`: **38/38 passed** (including `notes_suggestions_test.dart`, `ux_enhancements_test.dart`, and `verse_mention_test.dart`).
+  - `firestore.rules` deployed live to `kjv-bible-app-vitech` with backwards-compatible optional `isPinned` support on `users/{uid}/notes/{noteId}`.
   - **Release APKs & Google Drive (`vitech0418@gmail.com` → `KJV Bible App`, ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`):**
     - v1.0.0: `KJV-Bible-App-v1.0.0.apk` (64.5 MB, ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`)
     - **v2.0.0 (`2.0.0+2`):** `KJV-Bible-App-v2.apk` (64.8 MB, ID `1RAKPt6TYg7mc0nlc6KGsLpzrGxwvJsny`, private by default)
@@ -63,16 +73,12 @@
 - `NoteEditorScreen` and `ChatRoomScreen` verse-link jumps use `popUntil(isFirst)` then `context.go('/bible')`.
 
 ## Next Steps
-1. **End-to-End Live Firebase Emulator Validation (Phases 2 & 3 Checklists):**
-   - Run default live Firebase mode (`flutter run` on two emulators or emulator + device, or verify single-emulator multi-account flows with `flutter run --dart-define=BACKEND=mock`):
-     1. Toggle Airplane Mode → cold launch directly into KJV Reader; tap Social/Profile → verify non-blocking `"You are Offline"` sheet.
-     2. Register/verify User A, User B, and User C with real emails (or `'123456'` in mock mode); confirm guest notes migrate to Firestore.
-     3. User A searches User B (by display name or exact email), sends friend request → User B accepts in Social → Friends.
-     4. User A generates Code 1 (`Public`) and Code 2 (`Private`) → User B opens User A's Friend Profile, confirms **only Code 1** appears (Rule 5), taps **Import**, goes Offline, and taps imported verse links in Notes to verify offline Reader redirect (Rule 4).
-     5. Exchange real-time 1-on-1 DM text, clickable KJV Verse card (tap → opens Reader), and Share Code card (tap → Preview & Import).
-     6. Create a 3-user Group Chat (User A, B, C), verify live group messaging, inspect participants, rename, and leave.
+1. **On-Device / Emulator Validation of v2 (`KJV-Bible-App-v2.apk`) & Phases 2–3 Live Firebase Checklists:**
+   - First action: install `KJV-Bible-App-v2.apk` (or run `flutter run` in default live Firebase mode) and verify:
+     1. **v2 Bug Fixes & UX:** Link a verse via 3-step bottom suggestions (`Book → Chapter → Verse`, max 3) without jumping to empty Title; backspace across a linked verse while keyboard stays open; test Undo/Redo; exit an untitled note and verify auto-saved *Untitled Draft*; test clickable Book/Chapter pickers & Search filters, NT teal colors, offline Bookmarks ↔ Notes links, and 1-code-per-note enforcement (`View Code` / `Delete`).
+     2. **Offline / Auth Gate:** Toggle Airplane Mode → cold launch directly into KJV Reader; tap Social/Profile → verify non-blocking `"You are Offline"` sheet.
+     3. **Multi-Account Live Firebase:** Register/sign in User A, B, C; confirm guest notes migrate to Firestore; friend request accept; Rule 5 Public-only code browsing & offline imported verse links (Rule 4); real-time 1-on-1 DM (text, verse card, share code card) and 3-user Group Chat.
 2. **Optional / Future Improvements:**
    - Re-enable email verification or add Firebase Phone/Email OTP if moving beyond Spark free-tier testing.
-   - Commit Phase 3 + auth bypass changes to Git.
    - Replace `com.example.bible_app` with a production Android `applicationId` and re-register in Firebase before Play Store release.
    - If iOS distribution is needed later: register iOS app in Firebase (`firebase_options.dart` + `GoogleService-Info.plist`) and build via macOS/Codemagic/GitHub Actions + Apple Developer TestFlight.

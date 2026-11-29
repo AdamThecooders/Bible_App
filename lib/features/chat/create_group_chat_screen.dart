@@ -82,7 +82,7 @@ class _CreateGroupChatScreenState extends ConsumerState<CreateGroupChatScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New Bible Study Group')),
+      appBar: AppBar(title: const Text('New Group')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -91,9 +91,7 @@ class _CreateGroupChatScreenState extends ConsumerState<CreateGroupChatScreen> {
             maxLength: 80,
             decoration: const InputDecoration(
               labelText: 'Group Name',
-              hintText: 'e.g., Tuesday Romans Study',
               prefixIcon: Icon(Icons.groups_outlined),
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),

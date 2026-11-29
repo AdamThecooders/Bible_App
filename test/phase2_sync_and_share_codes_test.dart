@@ -204,6 +204,7 @@ void main() {
       title: 'Grace',
       body: 'By grace are ye saved.',
       category: 'Study',
+      isPinned: true,
       anchors: const [
         VerseAnchor(
           id: 'anchor-1',
@@ -222,13 +223,28 @@ void main() {
     expect(firestoreMap['updatedAt'], isA<Timestamp>());
     expect(
       firestoreMap.keys.toSet(),
-      {'id', 'ownerId', 'title', 'body', 'category', 'anchors', 'updatedAt', 'isDeleted'},
+      {
+        'id',
+        'ownerId',
+        'title',
+        'body',
+        'category',
+        'isPinned',
+        'anchors',
+        'updatedAt',
+        'isDeleted',
+      },
     );
 
     final roundTrip = RemoteNotePayload.fromFirestore(firestoreMap);
     expect(roundTrip.id, 'note-uuid-1');
     expect(roundTrip.ownerId, 'uid-123');
+    expect(roundTrip.isPinned, isTrue);
     expect(roundTrip.updatedAt, nowUtc);
     expect(roundTrip.anchors.single.displayLabel, 'Ephesians 2:8-9');
+
+    // Legacy Firestore docs without isPinned default safely to false.
+    final legacyMap = Map<String, dynamic>.from(firestoreMap)..remove('isPinned');
+    expect(RemoteNotePayload.fromFirestore(legacyMap).isPinned, isFalse);
   });
 }

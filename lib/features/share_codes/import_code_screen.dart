@@ -117,14 +117,13 @@ class _ImportCodeScreenState extends ConsumerState<ImportCodeScreen> {
               labelText: 'Share Code',
               hintText: 'KJV-XXXX-XX',
               prefixIcon: Icon(Icons.download_for_offline_outlined),
-              border: OutlineInputBorder(),
             ),
             onSubmitted: (_) => _lookup(),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
             icon: const Icon(Icons.search),
-            label: Text(_loading ? 'Looking up...' : 'Preview Share Code'),
+            label: Text(_loading ? 'Looking up...' : 'Preview'),
             onPressed: _loading ? null : _lookup,
           ),
           if (_error != null) ...[

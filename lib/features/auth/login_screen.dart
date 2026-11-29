@@ -104,36 +104,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             Text(
-              'Sign in to sync notes & share study codes',
+              'Sign in',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Reading the KJV Bible and taking personal notes always work without an account.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             TextField(
               controller: _identifierController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(
-                labelText: isMock ? 'Email or Mobile Number' : 'Email Address',
+                labelText: isMock ? 'Email or Phone' : 'Email',
                 prefixIcon: const Icon(Icons.person_outline),
-                border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _passwordController,
               obscureText: _obscurePassword,
               decoration: InputDecoration(
                 labelText: 'Password',
                 prefixIcon: const Icon(Icons.lock_outline),
-                border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _obscurePassword ? Icons.visibility : Icons.visibility_off,

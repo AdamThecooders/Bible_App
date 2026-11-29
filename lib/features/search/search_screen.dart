@@ -77,7 +77,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Search & Browse KJV'),
+        title: const Text('Search'),
       ),
       body: Column(
         children: [
@@ -88,22 +88,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: selectedBook == null
-                    ? 'Word, "exact phrase", or ref (e.g. John 3:16)'
-                    : 'Search inside ${selectedBook.name}${searchState.selectedChapter != null ? ' ${searchState.selectedChapter}' : ''}...',
-                prefixIcon: const Icon(Icons.search),
+                    ? 'Search verses or reference'
+                    : 'Search in ${selectedBook.name}${searchState.selectedChapter != null ? ' ${searchState.selectedChapter}' : ''}',
+                prefixIcon: Icon(
+                  Icons.search,
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
                 suffixIcon: hasQuery
                     ? IconButton(
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(Icons.close, size: 18),
                         onPressed: () {
                           _textController.clear();
                           controller.clear();
                         },
                       )
                     : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
-                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.45),
+                  ),
+                ),
               ),
               onChanged: controller.updateQuery,
             ),
@@ -383,14 +402,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     if (parsedRef == null && hits.isEmpty) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'No KJV verses matched "${state.query.trim()}".\nTry an exact word, quoted phrase ("in the beginning"), or reference (John 3:16).',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+        child: Text(
+          'No results for "${state.query.trim()}"',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       );
@@ -418,10 +433,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       color: refPalette.onContainer,
                     ),
                   ),
-                  subtitle: Text(
-                    'Direct reference match • Tap to open in Reader',
-                    style: TextStyle(color: refPalette.onContainer),
-                  ),
                   trailing: Icon(
                     Icons.arrow_forward,
                     color: refPalette.onContainer,
@@ -431,13 +442,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               );
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
         if (hits.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '${hits.length}${hits.length == 100 ? '+' : ''} text matches (${state.elapsedMs} ms offline FTS5)',
+              '${hits.length}${hits.length == 100 ? '+' : ''} results',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -515,9 +526,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 color: book.testament == 'NT' ? palette.accent : null,
               ),
             ),
-            subtitle: Text(
-              '${book.testament} • ${book.chapterCount} chapters • ${book.verseCount} verses',
-            ),
+            subtitle: Text('${book.chapterCount} ch.'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
               final anchor = await ScripturePickerSheet.show(

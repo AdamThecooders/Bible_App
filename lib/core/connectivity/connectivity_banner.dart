@@ -27,7 +27,7 @@ class ConnectivityBanner extends ConsumerWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Offline Mode — Bible, Search, and local Notes remain fully available.',
+                'Offline Mode',
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -79,7 +79,7 @@ Future<void> showOfflineNoticeSheet(
               ),
               const SizedBox(height: 12),
               Text(
-                'Connect to the internet to access $target. Your Bible and local Notes remain fully available.',
+                'Connect to the internet to use $target.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

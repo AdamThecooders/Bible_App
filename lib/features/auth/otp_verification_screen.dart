@@ -348,10 +348,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           keyboardType: TextInputType.number,
           maxLength: 6,
           decoration: const InputDecoration(
-            labelText: '6-Digit OTP Code',
+            labelText: '6-Digit Code',
             hintText: '123456',
             prefixIcon: Icon(Icons.pin_outlined),
-            border: OutlineInputBorder(),
           ),
         ),
         if (_isPasswordReset) ...[
@@ -360,9 +359,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             controller: _newPasswordController,
             obscureText: true,
             decoration: const InputDecoration(
-              labelText: 'New Password (min 6 characters)',
+              labelText: 'New Password',
               prefixIcon: Icon(Icons.lock_reset),
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -370,9 +368,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
             controller: _confirmPasswordController,
             obscureText: true,
             decoration: const InputDecoration(
-              labelText: 'Confirm New Password',
+              labelText: 'Confirm Password',
               prefixIcon: Icon(Icons.lock_outline),
-              border: OutlineInputBorder(),
             ),
           ),
         ],

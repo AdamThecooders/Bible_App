@@ -365,24 +365,17 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Public Study Note Codes',
+                  'Public Codes',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Only codes marked Public are visible here. Private codes stay hidden.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 if (isBlockedByMe || isBlockedByOther)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text('Note codes are hidden while blocked.'),
+                      child: Text('Hidden while blocked'),
                     ),
                   )
                 else
@@ -394,14 +387,12 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                     error: (e, _) => Text('Could not load public codes: $e'),
                     data: (codes) {
                       if (codes.isEmpty) {
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              '${profile.displayName} has not published any Public note codes yet.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'No public codes',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         );

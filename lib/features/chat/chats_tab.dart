@@ -145,7 +145,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Offline — reconnect to send or receive real-time messages.',
+                      'Offline',
                       style: TextStyle(color: theme.colorScheme.onErrorContainer),
                     ),
                   ),
@@ -185,26 +185,14 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           ),
           data: (conversations) {
             if (conversations.isEmpty) {
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'No conversations yet',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Start a 1-on-1 direct message with a friend or create a Group Chat to share verses and study notes together.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: Center(
+                  child: Text(
+                    'No chats yet',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               );

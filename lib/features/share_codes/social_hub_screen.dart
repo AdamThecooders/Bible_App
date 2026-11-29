@@ -71,10 +71,7 @@ class _ShareCodesTab extends ConsumerWidget {
         Card(
           child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.qr_code_2)),
-            title: const Text('Share My Study Notes'),
-            subtitle: const Text(
-              'Package notes with verse links into a Public or Private code.',
-            ),
+            title: const Text('Share Notes'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               if (guardOnlineAction(
@@ -88,16 +85,13 @@ class _ShareCodesTab extends ConsumerWidget {
             },
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Card(
           child: ListTile(
             leading: const CircleAvatar(
               child: Icon(Icons.download_for_offline_outlined),
             ),
-            title: const Text('Import Notes by Code'),
-            subtitle: const Text(
-              'Enter a KJV share code to save notes locally with clickable verses.',
-            ),
+            title: const Text('Import Code'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               if (guardOnlineAction(
@@ -111,14 +105,11 @@ class _ShareCodesTab extends ConsumerWidget {
             },
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Card(
           child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.tune)),
-            title: const Text('Manage Public / Private Visibility'),
-            subtitle: const Text(
-              'Review your generated codes and toggle which ones friends can browse.',
-            ),
+            title: const Text('Manage Codes'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.go('/profile'),
           ),
