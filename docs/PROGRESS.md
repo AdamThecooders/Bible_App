@@ -1,8 +1,17 @@
 # Project Progress & Handoff
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-02
 **Resume with:** "Use the handoff skill and continue development."
 **System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
+
+## Session Handoff (2026-12-02)
+- **Was working on:** No app code changed. Upgraded the `handoff` skill for chat-to-chat transfer (new `.claude/skills/handoff/SKILL.md` for Claude Code, mirrored to `.agents/skills/handoff/SKILL.md`; added this Session Handoff section). Re-verified state: `flutter analyze` 0 issues, `flutter test` 38/38 pass, `version: 3.0.0+3`.
+- **Uncommitted changes:** `.claude/skills/handoff/SKILL.md` (new), `.agents/skills/handoff/SKILL.md`, `AGENTS.md`, `docs/PROGRESS.md`, `docs/SYSTEM_GUIDE.md`.
+- **Waiting on the user:**
+  1. **Google Drive uploads from Claude Code:** Choose Google Drive for Desktop (synced `G:\My Drive` folder) or `rclone` (`winget install Rclone.Rclone` + `rclone config` remote `gdrive`). Neither is installed yet.
+  2. **Rename app + new icon:** Waiting for the new app name and a square 1024x1024 PNG. Plan: `android:label` in `android/app/src/main/AndroidManifest.xml` (+ `CFBundleDisplayName` in `ios/Runner/Info.plist`), and `flutter_launcher_icons` for the icon.
+- **User preferences from this chat:** Asks "just asking first" before big actions: explain and confirm before doing outward-facing work (uploads, builds to share). Cares about token cost: keep changes small and targeted.
+- **First action for the next chat:** Ask whether the user has the new app name/icon PNG or a Drive setup choice; otherwise continue with Next Steps item 1.
 
 ## Status
 
@@ -75,8 +84,8 @@
 - `NoteEditorScreen` and `ChatRoomScreen` verse-link jumps use `popUntil(isFirst)` then `context.go('/bible')`.
 
 ## Next Steps
-1. **On-Device / Emulator Validation of v2 (`KJV-Bible-App-v2.apk`) & Phases 2–3 Live Firebase Checklists:**
-   - First action: install `KJV-Bible-App-v2.apk` (or run `flutter run` in default live Firebase mode) and verify:
+1. **On-Device / Emulator Validation of v3 (`KJV-Bible-App-v3.apk`) & Phases 2–3 Live Firebase Checklists:**
+   - First action: install `KJV-Bible-App-v3.apk` (or run `flutter run` in default live Firebase mode) and verify:
      1. **v2 Bug Fixes & UX:** Link a verse via 3-step bottom suggestions (`Book → Chapter → Verse`, max 3) without jumping to empty Title; backspace across a linked verse while keyboard stays open; test Undo/Redo; exit an untitled note and verify auto-saved *Untitled Draft*; test clickable Book/Chapter pickers & Search filters, NT teal colors, offline Bookmarks ↔ Notes links, and 1-code-per-note enforcement (`View Code` / `Delete`).
      2. **Offline / Auth Gate:** Toggle Airplane Mode → cold launch directly into KJV Reader; tap Social/Profile → verify non-blocking `"You are Offline"` sheet.
      3. **Multi-Account Live Firebase:** Register/sign in User A, B, C; confirm guest notes migrate to Firestore; friend request accept; Rule 5 Public-only code browsing & offline imported verse links (Rule 4); real-time 1-on-1 DM (text, verse card, share code card) and 3-user Group Chat.

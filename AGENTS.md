@@ -3,7 +3,7 @@
 Master architectural specification: [docs/SYSTEM_SPECIFICATION.md](docs/SYSTEM_SPECIFICATION.md)  
 User-friendly system architecture & code structure guide: [docs/SYSTEM_GUIDE.md](docs/SYSTEM_GUIDE.md) — **MUST be updated every time a new feature or structural change is made.**  
 Always read `docs/SYSTEM_SPECIFICATION.md` before planning or implementing any feature module.  
-Current progress and next steps: [docs/PROGRESS.md](docs/PROGRESS.md). At the start of a new session use the `handoff` skill; at the end of a session update `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md`.
+Current progress and next steps: [docs/PROGRESS.md](docs/PROGRESS.md). At the start of a new session use the `handoff` skill; at the end of a session (or before moving to a new chat) use it again to update `docs/PROGRESS.md` (including its Session Handoff section) and `docs/SYSTEM_GUIDE.md`. The skill lives in `.claude/skills/handoff/` (Claude Code) and `.agents/skills/handoff/` (Antigravity); keep both copies identical.
 
 ## Non-Negotiable System Rules
 

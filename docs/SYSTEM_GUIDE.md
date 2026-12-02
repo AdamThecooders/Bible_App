@@ -150,6 +150,7 @@ Bible_App/
 ├── firestore.rules                  # Cloud Firestore security & privacy rules
 ├── firestore.indexes.json           # Composite Firestore indexes for codes, friends & chat
 ├── firebase.json                    # Firebase CLI configuration
+├── .claude/skills/handoff/          # Chat-to-chat handoff skill (Claude Code; mirrored in .agents/skills/handoff/)
 ├── docs/
 │   ├── SYSTEM_GUIDE.md              # This architecture & code guide (kept up to date)
 │   ├── SYSTEM_SPECIFICATION.md      # Original 9-module master specification
