@@ -1,6 +1,6 @@
 # KJV Bible App — System Architecture & Code Guide
 
-**Last updated:** 2026-11-30  
+**Last updated:** 2026-12-02  
 **Purpose:** A simple, straightforward guide to understand how the KJV Bible App is designed (System Architecture), where everything lives (Code Structure), and how every class works under the hood (Class-by-Class Guide).  
 > **Maintenance Rule:** This document is updated every time a new feature or architectural change is added.
 
@@ -146,6 +146,7 @@ The project follows a **Feature-First** layout under `lib/`. Shared building blo
 ```text
 Bible_App/
 ├── assets/db/kjv.db                 # Bundled 66-book KJV SQLite + FTS5 database
+├── assets/icon/                     # App icon sources (app_icon.png + adaptive foreground) for flutter_launcher_icons
 ├── scripts/build_kjv_db.py          # Python script that built & verified assets/db/kjv.db
 ├── firestore.rules                  # Cloud Firestore security & privacy rules
 ├── firestore.indexes.json           # Composite Firestore indexes for codes, friends & chat
@@ -474,3 +475,4 @@ This section walks through **every class in `lib/`**, grouped in the order the a
   - Added `isPinned` to `Notes` (`AppDatabase` v5 + `firestore.rules`) and long-press multi-select in `NotesScreen` with a bottom `Pin | Move | Delete` action bar.
   - Redesigned `NotesScreen` and `NoteEditorScreen` with a spacious borderless minimalist layout and unified the entire app around a 3 Main + 1 Sub color palette (`AppColors` in `lib/core/theme/app_theme.dart`).
   - Built and uploaded `KJV-Bible-App-v3.apk` (`version: 3.0.0+3`, 65.0 MB, Drive ID `1NJ9ZMkMKKSaQODGZMdTIgR-8YzGiUvIS`) to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`).
+- **2026-12-02 (v4 Rebrand — The EBible):** Renamed the app to **The EBible** (Android label, iOS display name, `MaterialApp.title`, web manifest) and replaced the launcher icon with the "Cross Cover" design in the app's 3+1 palette (`assets/icon/`, generated via `flutter_launcher_icons`, Android adaptive icon on `#E8F1FD`). Built `The-EBible-v4.apk` (`version: 4.0.0+4`). Added the chat-to-chat `handoff` skill in `.claude/skills/handoff/`.

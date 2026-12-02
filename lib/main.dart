@@ -86,7 +86,7 @@ class KjvBibleApp extends ConsumerWidget {
     });
 
     return MaterialApp.router(
-      title: 'KJV Bible',
+      title: 'The EBible',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

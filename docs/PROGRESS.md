@@ -5,13 +5,13 @@
 **System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
 
 ## Session Handoff (2026-12-02)
-- **Was working on:** No app code changed. Upgraded the `handoff` skill for chat-to-chat transfer (new `.claude/skills/handoff/SKILL.md` for Claude Code, mirrored to `.agents/skills/handoff/SKILL.md`; added this Session Handoff section). Re-verified state: `flutter analyze` 0 issues, `flutter test` 38/38 pass, `version: 3.0.0+3`.
-- **Uncommitted changes:** `.claude/skills/handoff/SKILL.md` (new), `.agents/skills/handoff/SKILL.md`, `AGENTS.md`, `docs/PROGRESS.md`, `docs/SYSTEM_GUIDE.md`.
+- **Was working on:** Rebranded the app to **The EBible** with a new icon and built **v4.0.0 (`4.0.0+4`)**. Also upgraded the `handoff` skill for chat-to-chat transfer (`.claude/skills/handoff/SKILL.md`, mirrored to `.agents/skills/handoff/SKILL.md`).
+- **Uncommitted changes:** all of this session's work (rename, icon assets + generated Android/iOS/web icons, `pubspec.yaml` version + `flutter_launcher_icons`, handoff skill, docs). Not committed yet.
 - **Waiting on the user:**
-  1. **Google Drive uploads from Claude Code:** Choose Google Drive for Desktop (synced `G:\My Drive` folder) or `rclone` (`winget install Rclone.Rclone` + `rclone config` remote `gdrive`). Neither is installed yet.
-  2. **Rename app + new icon:** Waiting for the new app name and a square 1024x1024 PNG. Plan: `android:label` in `android/app/src/main/AndroidManifest.xml` (+ `CFBundleDisplayName` in `ios/Runner/Info.plist`), and `flutter_launcher_icons` for the icon.
-- **User preferences from this chat:** Asks "just asking first" before big actions: explain and confirm before doing outward-facing work (uploads, builds to share). Cares about token cost: keep changes small and targeted.
-- **First action for the next chat:** Ask whether the user has the new app name/icon PNG or a Drive setup choice; otherwise continue with Next Steps item 1.
+  1. **Upload `The-EBible-v4.apk`** (`build/app/outputs/flutter-apk/The-EBible-v4.apk`, 65.0 MB) to the `KJV Bible App` Drive folder. Claude Code has no Drive access: user uploads by hand, or sets up Google Drive for Desktop / `rclone` (neither installed). Record the Drive file ID here once uploaded.
+  2. **Optional palette fixes** (offered, not approved): darken `lightInkMuted` `#6B7280` → about `#5F6672` (4.47:1 on `#F6F6F7` canvas fails AA), and make sure small chip text on `PrimarySoft`/`SubSoft` uses `onPrimarySoft`/`onSubSoft`.
+- **User preferences from this chat:** Asks "just asking first" before big actions: explain, then act once they say go. Token-conscious: keep changes small and targeted.
+- **First action for the next chat:** Ask whether v4 was uploaded (get the Drive ID), then offer the palette fixes or continue Next Steps item 1 (on-device validation of v4).
 
 ## Status
 
@@ -19,7 +19,7 @@
 | :--- | :--- | :--- |
 | Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 + v2/v3 UX unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
 | Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 tests pass, cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Enforced 1 share code per note (`noteIds` deployed in `firestore.rules`) and upgraded `@` mentions + plain-text auto-attach for connected verses. |
-| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity + v3 APK Uploaded)** — `flutter analyze` clean (0 issues), **38/38** tests pass, `KJV-Bible-App-v3.apk` (`3.0.0+3`) built & uploaded to Drive. |
+| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity)** — `flutter analyze` clean (0 issues), **38/38** tests pass. v3 APK uploaded to Drive; **v4 (`4.0.0+4`, rebrand to The EBible) built, not uploaded yet**. |
 
 ## Key Decisions
 - **Initial Backend Decision (Superseded for Live Mode): Supabase free tier** was originally implemented behind repository abstractions alongside `MockAuthRepository` (`'123456'`). Removed `supabase_flutter`, `supabase_auth_repository.dart`, `supabase/`, and `docs/SUPABASE_SETUP.md` once Firebase migration completed.
@@ -41,6 +41,7 @@
   - **Automatic Text-Box Verse Attachment:** Added `VerseMentionParser.extractAnchorsFromText` & upgraded `findInlineVerseLinks` (longest-first book+safe-alias alternation validated against `KjvDatabase`, rejecting out-of-range/incomplete ranges and English stopwords like `is`/`am`/`he`/`so`/`PS 5`). `NoteEditorScreen` automatically attaches/updates verses written in Title or Body while keeping manual anchors and user-dismissed chips (`×`) cleanly separated and Undo/Redo-safe.
   - **Long-Press Multi-Select & Pinning:** Upgraded Drift `AppDatabase` to `schemaVersion = 5` adding `isPinned` to `Notes` & `MockCloudNotes`, pinned-first ordering (`isPinned DESC, updatedAt DESC`), and atomic transactional bulk methods (`setNotesPinned`, `setNotesCategory`, `softDeleteNotes`). Added long-press multi-select in `NotesScreen` (top `< N selected` + Select All checkmark, right-aligned circular checkboxes, bottom `Pin | Move | Delete` bar replacing `AppShell` nav while active) + Pin toggle in `NoteEditorScreen`. Synced optional `isPinned` in `RemoteNotePayload`, `SyncService`, and `firestore.rules`.
   - **Minimalist UI & Consistent 3+1 Color Palette (2026-11-29):** Unified `AppTheme` (`AppColors` & `TestamentPalette`) around 3 main colors (neutral canvas/surface, neutral ink, primary calm blue `#1E6CE0`/`#6EA8FE`) + 1 sub color (warm amber/bronze `#9A6B2F`/`#D8B27A`). Redesigned `NotesScreen` (pill search bar, `All ▾` category dropdown, borderless white cards with `• Category  Time`, bottom multi-select action bar) and `NoteEditorScreen` (spacious borderless Title + large body canvas, `• Category | Time` meta row, Undo/Redo/Save directly in AppBar). Trimmed verbose copy, debug chips, and heavy borders across Reader, Search, Picker, Offline banner, Social, Profile, Share/Import, and Auth screens.
+- **Rebrand to "The EBible" (2026-12-02, `version: 4.0.0+4`):** Display name set in `AndroidManifest.xml` (`android:label`), `ios/Runner/Info.plist` (`CFBundleDisplayName`), `MaterialApp.title`, `web/index.html`, `web/manifest.json`. Android `applicationId` stays `com.example.bible_app` so Firebase keeps working. Icon = Concept C "Cross Cover" from the design canvas https://claude.ai/artifact/8ejWum5uTLAQLCQuQ2wncG (blue `#1E6CE0` Bible, `#124696` spine, amber `#D8B27A` cross, `#E8F1FD` tile; app 3+1 palette only). Sources `assets/icon/app_icon.png` (1024, no alpha) + `assets/icon/app_icon_foreground.png` (transparent, book scaled to the adaptive safe zone); generated with `flutter_launcher_icons` (`dart run flutter_launcher_icons`, config in `pubspec.yaml`). PNGs were rendered from SVG with headless Edge (no Pillow on this machine).
 - **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 5` in `app_data.db` with `Notes.isPinned`, `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
 - **State/Routing:** `flutter_riverpod` + `go_router` (`StatefulShellRoute` with Bible/Search/Notes/Social/Profile tabs; Auth Gate redirects gated routes to `/auth/login` with `intendedRoute`).
 - **UI imports:** `package:material_ui/material_ui.dart` (required by Flutter 3.50.1; `flutter/material.dart` is deprecated).
@@ -75,6 +76,7 @@
     - v1.0.0: `KJV-Bible-App-v1.0.0.apk` (64.5 MB, ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`)
     - v2.0.0 (`2.0.0+2`): `KJV-Bible-App-v2.apk` (64.8 MB, ID `1RAKPt6TYg7mc0nlc6KGsLpzrGxwvJsny`, private by default)
     - **v3.0.0 (`3.0.0+3`):** `KJV-Bible-App-v3.apk` (65.0 MB, ID `1NJ9ZMkMKKSaQODGZMdTIgR-8YzGiUvIS`, private by default)
+    - **v4.0.0 (`4.0.0+4`):** `The-EBible-v4.apk` (65.0 MB, built 2026-12-02; `aapt` confirms label `The EBible`, versionCode 4, adaptive icon). **Not uploaded yet.**
 
 ## Known Issues / Notes
 - Android `applicationId` is still `com.example.bible_app`; set a real one (and re-register Android app in Firebase) before store release.
@@ -84,8 +86,8 @@
 - `NoteEditorScreen` and `ChatRoomScreen` verse-link jumps use `popUntil(isFirst)` then `context.go('/bible')`.
 
 ## Next Steps
-1. **On-Device / Emulator Validation of v3 (`KJV-Bible-App-v3.apk`) & Phases 2–3 Live Firebase Checklists:**
-   - First action: install `KJV-Bible-App-v3.apk` (or run `flutter run` in default live Firebase mode) and verify:
+1. **On-Device / Emulator Validation of v4 (`The-EBible-v4.apk`) & Phases 2–3 Live Firebase Checklists:**
+   - First action: install `The-EBible-v4.apk` (or run `flutter run` in default live Firebase mode) and verify:
      1. **v2 Bug Fixes & UX:** Link a verse via 3-step bottom suggestions (`Book → Chapter → Verse`, max 3) without jumping to empty Title; backspace across a linked verse while keyboard stays open; test Undo/Redo; exit an untitled note and verify auto-saved *Untitled Draft*; test clickable Book/Chapter pickers & Search filters, NT teal colors, offline Bookmarks ↔ Notes links, and 1-code-per-note enforcement (`View Code` / `Delete`).
      2. **Offline / Auth Gate:** Toggle Airplane Mode → cold launch directly into KJV Reader; tap Social/Profile → verify non-blocking `"You are Offline"` sheet.
      3. **Multi-Account Live Firebase:** Register/sign in User A, B, C; confirm guest notes migrate to Firestore; friend request accept; Rule 5 Public-only code browsing & offline imported verse links (Rule 4); real-time 1-on-1 DM (text, verse card, share code card) and 3-user Group Chat.
