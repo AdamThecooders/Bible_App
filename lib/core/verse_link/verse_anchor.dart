@@ -82,6 +82,57 @@ class VerseAnchor {
 
   @override
   int get hashCode => Object.hash(bookId, chapter, verseStart, verseEnd);
+
+  /// Collapses a set of selected verse numbers in [book]/[chapter] into
+  /// minimal contiguous [VerseAnchor] ranges (e.g. `{1,2,3,5}` -> `1-3` and `5`).
+  static List<VerseAnchor> collapseVersesToAnchors({
+    required BibleBook book,
+    required int chapter,
+    required Iterable<int> verseNumbers,
+  }) {
+    final sorted = verseNumbers.where((v) => v > 0).toSet().toList()..sort();
+    if (sorted.isEmpty) return const [];
+
+    final anchors = <VerseAnchor>[];
+    var runStart = sorted.first;
+    var runEnd = sorted.first;
+
+    for (var i = 1; i < sorted.length; i++) {
+      final v = sorted[i];
+      if (v == runEnd + 1) {
+        runEnd = v;
+      } else {
+        anchors.add(
+          VerseAnchor(
+            bookId: book.id,
+            bookName: book.name,
+            chapter: chapter,
+            verseStart: runStart,
+            verseEnd: runEnd > runStart ? runEnd : null,
+          ),
+        );
+        runStart = v;
+        runEnd = v;
+      }
+    }
+
+    anchors.add(
+      VerseAnchor(
+        bookId: book.id,
+        bookName: book.name,
+        chapter: chapter,
+        verseStart: runStart,
+        verseEnd: runEnd > runStart ? runEnd : null,
+      ),
+    );
+    return anchors;
+  }
+
+  /// Formats one or more anchors strictly as clickable reference links
+  /// (e.g. `Proverbs 3:1`, `Proverbs 3:1-4`, or `Proverbs 3:1, Proverbs 3:5`).
+  static String formatAsLinkText(List<VerseAnchor> anchors) {
+    return anchors.map((a) => a.displayLabel).join(', ');
+  }
 }
 
 /// Canonical Bible book metadata from the bundled KJV database.

@@ -1,7 +1,7 @@
-# KJV Bible App — System Architecture & Code Guide
+# EBible — System Architecture & Code Guide
 
-**Last updated:** 2026-12-02  
-**Purpose:** A simple, straightforward guide to understand how the KJV Bible App is designed (System Architecture), where everything lives (Code Structure), and how every class works under the hood (Class-by-Class Guide).  
+**Last updated:** 2026-12-06  
+**Purpose:** A simple, straightforward guide to understand how **EBible** is designed (System Architecture), where everything lives (Code Structure), and how every class works under the hood (Class-by-Class Guide).  
 > **Maintenance Rule:** This document is updated every time a new feature or architectural change is added.
 
 ---
@@ -10,8 +10,8 @@
 
 ### 1.1 The Big Idea (3 Core Rules)
 The app is built around three simple ideas:
-1. **Open Straight to the Bible (Guest-First):** When you open the app, there is **no login screen**. You land directly in the KJV Bible Reader and can read, search, bookmark verses, and write study notes right away.
-2. **Works 100% Offline First:** The entire 66-book King James Version Bible, the search engine, your bookmarks, and your personal notes are stored **on the phone** in local SQLite databases. Even in Airplane Mode, reading, searching, and note-taking work at full speed.
+1. **Open Straight to the Bible (Guest-First):** When you open the app, there is **no login screen**. You land directly in the Bible Reader (KJV English + Tagalog *Ang Biblia 1905*) and can read, search, bookmark verses, and write study notes right away.
+2. **Works 100% Offline First:** The entire 66-book King James Version (`kjv.db`) and 66-book Tagalog *Ang Dating Biblia 1905* (`tagalog.db`), the search engines, your bookmarks, and your personal notes are stored **on the phone** in local SQLite databases. Even in Airplane Mode, reading, switching translations, searching, and note-taking work at full speed.
 3. **Login Only When You Need Cloud / Social (Just-in-Time Auth Gate):** You are only asked to sign in when you tap an **online** feature—like syncing notes to the cloud, generating/importing a Note Share Code, adding Friends, or chatting.
 
 ---
@@ -29,9 +29,9 @@ flowchart TD
     end
 
     subgraph LocalStorage["On-Device Storage (Phone)"]
-        KjvDb[("kjv.db (Read-Only)\n66 Books • 31,102 Verses • FTS5 Search")]
+        KjvDb[("kjv.db & tagalog.db (Read-Only)\n66 Books • 31,102 Verses each • FTS5 Search")]
         AppDb[("app_data.db (Read/Write Drift SQLite)\nNotes • Verse Anchors • Bookmarks • Sync Queue")]
-        Prefs[("SharedPreferences & SecureStorage\nTheme • Font Size • Last Chapter • Session")]
+        Prefs[("SharedPreferences & SecureStorage\nTranslation • Theme • Font Size • Last Chapter • Session")]
     end
 
     subgraph Online["Online & Social Features (Requires Internet + Login)"]
@@ -74,9 +74,9 @@ flowchart TD
 
 | Group | Module | Works Offline? | Needs Login? | What It Does |
 | :--- | :--- | :--- | :--- | :--- |
-| **A. Offline Core** | **1. KJV Bible Reader** | Yes (100%) | No | Displays chapters & verses, highlights target verse ranges, manages bookmarks, font size, and light/dark theme. |
-| **A. Offline Core** | **2. Search & Picker** | Yes (100%) | No | Instant offline full-text search (FTS5) + structured `Book → Chapter → Verse` selector with OT/NT filters. |
-| **B. Hybrid** | **3. Smart Notes** | Yes (100% local) | Only to cloud-sync | Create/edit notes, auto-attach verses typed in the text box (including ranges like `Proverbs 13:1-4`), `@` verse autocomplete, and long-press multi-select (`Pin`, `Move`, `Delete`). |
+| **A. Offline Core** | **1. Bible Reader (KJV & Tagalog)** | Yes (100%) | No | Displays KJV or Tagalog (*Ang Biblia 1905*) chapters & verses, compact floating `Prev | Ch | Next` pill, long-press multi-select (`Add Note`, `Link Note`, `Copy Link`, `Copy Text`), bookmarks, font size, and light/dark theme. |
+| **A. Offline Core** | **2. Search & Picker** | Yes (100%) | No | Instant offline full-text search (FTS5) in KJV or Tagalog + bilingual reference parser + responsive `Book → Chapter → Verse` selector with OT/NT filters. |
+| **B. Hybrid** | **3. Smart Notes** | Yes (100% local) | Only to cloud-sync | Create/edit notes, auto-attach verses typed in the text box, guided 3-step suggestions (max 3) **with or without `@`**, long-press multi-select (`Pin`, `Move`, `Delete`), and automatic cloud upload whenever signed in & online. |
 | **B. Hybrid** | **4. Connectivity & Auth Gate** | Yes | System Controller | Watches internet status (`connectivity_plus`), intercepts taps on online tabs when offline/logged out, and runs background note sync. |
 | **C. Online** | **5. Authentication** | No | Just-in-Time | Sign in, register, or reset password (live Firebase Email/Password + toggleable Mock Email/SMS OTP `'123456'`). Migrates guest notes on first login. |
 | **C. Online** | **6. Profile & My Codes** | No | Yes | Edit display name/bio, trigger manual cloud sync, and toggle your generated share codes between `Public` and `Private` (or delete a code). |
@@ -90,9 +90,9 @@ flowchart TD
 
 To keep offline features fast and safe from network issues, data is split into four places:
 
-1. **Bundled Bible Database (`assets/db/kjv.db`):**
-   - Copied once to the phone's local storage on first launch.
-   - **Read-only** SQLite database containing all 66 books, 31,102 KJV verses, and an `FTS5` search index for instant offline keyword/phrase lookup.
+1. **Bundled Bible Databases (`assets/db/kjv.db` & `assets/db/tagalog.db`):**
+   - Copied once to the phone's local storage on first launch (`kjv_v1.db` and `tagalog_v1.db`).
+   - **Read-only** SQLite databases containing all 66 books, 31,102 verses each (KJV 1769 & public-domain Tagalog *Ang Dating Biblia 1905*), and Unicode `FTS5` search indexes for instant offline keyword/phrase lookup.
 2. **User Data Database (`app_data.db` via Drift SQLite):**
    - **Read/write** local SQLite database (`schemaVersion = 5`) on the phone.
    - Stores your `Notes` (including `category` and `isPinned`), `NoteVerseAnchors` (structured verse links with `verseStart` and optional `verseEnd`), `VerseBookmarks`, and `PendingSyncQueue` (offline changes waiting to sync to Firebase).
@@ -124,16 +124,16 @@ Every verse link is saved as a structured **`VerseAnchor`** object:
 }
 ```
 There are **3 ways** a `VerseAnchor` gets attached to a note:
-1. **Automatic Text-Box Detection:** As you type or paste inside the note Title or Body (e.g., `Proverbs 13:1-4`, `Prov 3:5-6`, `1 Cor 13:4-7`, `John 3:16`), `VerseMentionParser.extractAnchorsFromText()` validates the book, chapter, and verse numbers against `KjvDatabase`, highlights the reference in blue inside the editor, and automatically adds the verse chip above your note.
-2. **`@` Guided Mention Bar:** Typing `@` (e.g. `@prov`) opens a 3-step bottom bar above the keyboard (`1. Choose Book → 2. Choose Chapter → 3. Choose Verse`, including connected verse ranges like `@Proverbs 13:1-4`).
-3. **Manual Picker (`Attach Verse`):** Opens the `Book → Chapter → Verse` sheet where you can tap a single verse or tap a start and end verse (e.g. `1` then `4`) to attach `Proverbs 13:1-4`.
+1. **Automatic Text-Box Detection:** As you type or paste inside the note Title or Body (e.g., `Proverbs 13:1-4`, `Prov 3:5-6`, `1 Cor 13:4-7`, `John 3:16`, `Juan 3:16`, `Kawikaan 3:5-6`), `VerseMentionParser.extractAnchorsFromText()` validates the book, chapter, and verse numbers against the active Bible DB, highlights the reference in blue inside the editor, and automatically adds the verse chip above your note.
+2. **Guided 3-Step Suggestion Bar (With or Without `@`, max 3):** Typing a book/reference directly (e.g. `Prov`, `Proverbs 13:`, `Juan 3:`) **or** typing `@` (e.g. `@ex`) opens a non-focus-stealing bottom bar above the keyboard (`1. Choose Book → 2. Choose Chapter → 3. Choose Verse`, capped at 3 items, including connected ranges like `Proverbs 13:1-4`).
+3. **Reader Multi-Select & Manual Picker:** Long-press verses in the Bible Reader to multi-select and choose **Add Note**, **Link Note** (attaches to any existing note), **Copy Link** (copies only e.g. `Proverbs 3:1`), or **Copy Text**; or tap `Attach Verse` in the Note Editor.
 
 When you tap **any** verse link (in a Note, Search result, Bookmark, or Chat message), `BibleReaderController.openAnchor()` loads that book and chapter, scrolls straight to `verseStart`, and highlights all verses from `verseStart` through `verseEnd`.
 
-#### Flow B: How Offline Note Sync Works
-1. Whenever you create, edit, pin, move category, or delete a note, it is saved **immediately** to `app_data.db` with a UUID, a UTC `updatedAt` timestamp, and an entry in `PendingSyncQueue`.
-2. If you were a Guest when you wrote notes (`ownerId == null`) and later sign in, `migrateGuestNotesToUser()` attaches all your guest notes to your new account ID.
-3. When the phone is online and signed in, `SyncService` pushes queued changes to Firestore (`users/{uid}/notes`) and pulls any newer notes from other devices using **Last-Write-Wins** on `updatedAt`.
+#### Flow B: How Offline Note Storage & Auto Cloud Sync Work
+1. When you are **signed out (Guest mode)**, every note is stored **100% locally** in `app_data.db` (`ownerId == null`, zero network calls).
+2. As soon as you **log in** (or launch the app while already signed in & online), `SyncService.syncNow()` automatically claims all local guest notes (`migrateGuestNotesToUser`), enqueues any unsynced user notes (`enqueueUnsyncedNotesForUser`), pushes them to Firestore `users/{uid}/notes/{noteId}`, and pulls any newer notes from other devices using **Last-Write-Wins** on UTC `updatedAt`.
+3. While **signed in & online**, every create, auto-save, save, pin, category move, link-to-note, or soft-delete tags the note with your `ownerId` and triggers `SyncService.scheduleSync()` automatically in the background.
 
 ---
 
@@ -146,8 +146,10 @@ The project follows a **Feature-First** layout under `lib/`. Shared building blo
 ```text
 Bible_App/
 ├── assets/db/kjv.db                 # Bundled 66-book KJV SQLite + FTS5 database
-├── assets/icon/                     # App icon sources (app_icon.png + adaptive foreground) for flutter_launcher_icons
+├── assets/db/tagalog.db             # Bundled 66-book Tagalog (Ang Dating Biblia 1905) SQLite + FTS5 database
+├── assets/icon/                     # Full-bleed EBible icon sources (no whitespace) for flutter_launcher_icons
 ├── scripts/build_kjv_db.py          # Python script that built & verified assets/db/kjv.db
+├── scripts/build_tagalog_db.py      # Python script that built & verified assets/db/tagalog.db
 ├── firestore.rules                  # Cloud Firestore security & privacy rules
 ├── firestore.indexes.json           # Composite Firestore indexes for codes, friends & chat
 ├── firebase.json                    # Firebase CLI configuration
@@ -162,7 +164,7 @@ Bible_App/
 │   ├── firebase_options.dart        # Generated FlutterFire project keys
 │   ├── core/                        # Shared infrastructure (DB, theme, routing, verse parser)
 │   └── features/                    # The 8 feature folders (Modules 1–3 & 5–9)
-└── test/                            # Unit & widget tests (38 tests covering all modules)
+└── test/                            # Unit & widget tests (44 tests covering all modules)
 ```
 
 ---
@@ -175,16 +177,18 @@ Bible_App/
 | `core/config/app_config.dart` | Controls whether the app runs against live **Firebase** (`BACKEND=firebase`, default) or the offline emulator **Mock** backend (`BACKEND=mock`). |
 | `core/connectivity/connectivity_provider.dart` | Listens to live internet changes (`connectivity_plus`) and triggers background note sync as soon as the device comes online. |
 | `core/connectivity/connectivity_banner.dart` | Shows the minimal `"Offline Mode"` top strip when disconnected and the `"You are Offline"` bottom sheet if a user taps an online-only tab while offline. |
-| `core/database/kjv_database.dart` | Read-only SQLite helper for `kjv.db`: loads the 66 books, chapter verses, verse counts, and runs fast `FTS5` full-text searches. |
-| `core/database/app_database.dart` | Drift SQLite database (`schemaVersion = 5`): manages `Notes` (`isPinned`, `category`, soft deletes), `NoteVerseAnchors`, `VerseBookmarks`, `PendingSyncQueue`, and bulk multi-select actions (`setNotesPinned`, `setNotesCategory`, `softDeleteNotes`). |
-| `core/database/database_providers.dart` | Riverpod providers exposing `kjvDatabaseProvider` and `appDatabaseProvider` across the app. |
+| `core/database/bible_translation.dart` | `BibleTranslation` enum (`kjv`, `tagalog`) mapping codes, labels (`KJV` / `TAG`), citation tags, and bundled asset/local filenames. |
+| `core/database/kjv_database.dart` | Read-only SQLite helper for `kjv.db` and `tagalog.db`: loads 66 books, chapter verses, verse counts, and runs Unicode `FTS5` full-text searches. |
+| `core/database/app_database.dart` | Drift SQLite database (`schemaVersion = 5`): manages `Notes` (`ownerId`, `isPinned`, `category`, soft deletes), `NoteVerseAnchors`, `VerseBookmarks`, `PendingSyncQueue`, `appendAnchorsToNote`, `enqueueUnsyncedNotesForUser`, and bulk multi-select actions. |
+| `core/database/database_providers.dart` | Riverpod providers exposing `kjvDatabaseProvider`, `extraBibleDatabasesProvider`, `activeBibleDatabaseProvider`, and `appDatabaseProvider`. |
 | `core/routing/auth_gate.dart` | Module 4 logic (`evaluateAuthGate` & `guardOnlineAction`): decides whether an action is `allowed`, `offline`, or `needsLogin`, and remembers `intendedRoute` so you land where you wanted after signing in. |
-| `core/routing/app_router.dart` | `GoRouter` setup + `AppShell` (the 5-tab bottom navigation bar: `Bible | Search | Notes | Social | Profile`, which automatically hides when Notes multi-select mode shows its `Pin | Move | Delete` bottom bar). |
-| `core/theme/app_theme.dart` | Minimalist **3 Main + 1 Sub** color system (`AppColors`, `AppTheme.light()`, `AppTheme.dark()`, and `TestamentPalette`: calm blue primary for controls/links/NT + warm amber/bronze sub color for highlights/bookmarks/OT). |
-| `core/theme/reader_settings_provider.dart` | Saves and loads Reader preferences (`fontSize`, `isDarkMode`, `lastBookId`, `lastChapter`) in `SharedPreferences`. |
-| `core/verse_link/verse_anchor.dart` | The `VerseAnchor` data model (`bookId`, `bookName`, `chapter`, `verseStart`, `verseEnd`) and `BibleBook` metadata class. |
-| `core/verse_link/reference_parser.dart` | Parses direct search queries like `"John 3:16"` or `"Proverbs 13:1-4"` into a `VerseAnchor`. |
-| `core/verse_link/verse_mention_parser.dart` | Powers both `@` 3-step verse autocomplete (`Book → Chapter → Verse` + connected ranges) **and** automatic plain-text verse detection (`extractAnchorsFromText` & `findInlineVerseLinks`). |
+| `core/routing/app_router.dart` | `GoRouter` setup + responsive `AppShell` (5-tab `NavigationBar` that adapts height on compact phones and hides cleanly during Bible Reader or Notes multi-select mode). |
+| `core/theme/app_theme.dart` | Minimalist **3 Main + 1 Sub** color system (`AppColors` with AA-contrast `lightInkMuted`, `AppTheme.light()`, `AppTheme.dark()`, and `TestamentPalette`). |
+| `core/theme/responsive.dart` | Responsive layout breakpoints (`ResponsiveLayout`, `ResponsiveContext` extension, `AdaptiveContent`) adapting padding, grid columns, reader font scale, and centered tablet widths from 320dp phones up to tablets. |
+| `core/theme/reader_settings_provider.dart` | Saves and loads Reader preferences (`fontSize`, `isDarkMode`, `translation`, `lastBookId`, `lastChapter`) in `SharedPreferences`. |
+| `core/verse_link/verse_anchor.dart` | `VerseAnchor` data model + `collapseVersesToAnchors()` / `formatAsLinkText()` helpers for multi-select verse ranges and link-only copying, plus `BibleBook` metadata. |
+| `core/verse_link/reference_parser.dart` | Bilingual (English & Tagalog) reference parser for direct search queries like `"John 3:16"`, `"Juan 3:16"`, `"Kawikaan 3:5-6"`, or `"Proverbs 13:1-4"`. |
+| `core/verse_link/verse_mention_parser.dart` | Powers guided 3-step verse autocomplete **both with and without `@`** (capped at 3, English & Tagalog aliases) plus automatic plain-text verse detection (`extractAnchorsFromText` & `findInlineVerseLinks`). |
 
 ---
 
@@ -254,10 +258,10 @@ This section walks through **every class in `lib/`**, grouped in the order the a
 ### 3.1 Startup, Config, Connectivity & Routing
 
 #### `lib/main.dart`
-- **`main()` (top-level entry function):** Runs before any widget renders. It loads `SharedPreferences`, copies/opens `KjvDatabase`, opens `AppDatabase`, tries to initialize Firebase (silently falling back to offline/mock if Firebase init fails so launch is never blocked), initializes the chosen `AuthRepository`, and injects all of them into Riverpod's `ProviderScope`.
-- **`KjvBibleApp` (`ConsumerWidget`):** The root `MaterialApp.router`.
-  - Watches `readerSettingsProvider` for light/dark `ThemeMode` and `appRouterProvider` for navigation.
-  - Registers two `ref.listen` hooks (`isOnlineProvider` and `authSessionProvider`) that automatically trigger `SyncService.syncNow()` whenever the phone comes back online or a user signs in.
+- **`main()` (top-level entry function):** Runs before any widget renders. It loads `SharedPreferences`, copies/opens both `KjvDatabase` (`assets/db/kjv.db`) and Tagalog `Ang Dating Biblia` (`assets/db/tagalog.db`), opens `AppDatabase`, tries to initialize Firebase (silently falling back to offline/mock if Firebase init fails so launch is never blocked), initializes the chosen `AuthRepository`, and injects all of them into Riverpod's `ProviderScope`.
+- **`KjvBibleApp` (`ConsumerStatefulWidget`):** The root `MaterialApp.router` (`title: 'EBible'`).
+  - Watches `readerSettingsProvider` for light/dark `ThemeMode` and `appRouterProvider` for navigation, and clamps system `MediaQuery.textScaler` (`0.85..1.35`) so accessibility font settings stay overflow-free on small screens.
+  - Triggers background `SyncService.syncNow()` on launch when already authenticated & online, plus listens to `isOnlineProvider` and `authSessionProvider` to automatically migrate guest notes and sync whenever connectivity or login changes.
 
 #### `lib/core/config/app_config.dart`
 - **`AppConfig`:** Reads the compile-time `--dart-define=BACKEND=...` flag (`firebase` by default; `mock` for offline/dev testing). Exposes `isMockBackend` and `isLiveFirebase`.
@@ -271,17 +275,18 @@ This section walks through **every class in `lib/`**, grouped in the order the a
 - **`GateResult` (`auth_gate.dart`):** Enum (`allowed`, `offline`, `needsLogin`) representing the outcome of checking an online feature tap.
 - **`evaluateAuthGate()` & `guardOnlineAction()` (`auth_gate.dart`):** Module 4's core gatekeeper. If offline → shows `showOfflineNoticeSheet` and returns `false`. If online but logged out → saves the target path into `intendedRouteProvider`, pushes `/auth/login`, and returns `false`. Otherwise returns `true`.
 - **`appRouterProvider` (`app_router.dart`):** Builds the `GoRouter` instance starting at `/bible`. Its `redirect` guard protects `/social`, `/profile`, `/share`, `/import-code`, `/friends`, and `/chat`, and wires all 5 bottom-nav tabs inside a `StatefulShellRoute.indexedStack` plus pushed screens (`/auth/*`, `/share`, `/import-code`, `/friends/:uid`, `/chat/*`).
-- **`AppShell` (`app_router.dart`):** The outer `Scaffold` wrapping the 5-tab `NavigationBar` (`Bible`, `Search`, `Notes`, `Social`, `Profile`) and top `ConnectivityBanner`. Automatically hides the 5-tab bar when `notesSelectionActiveProvider` is `true` on the Notes tab so the multi-select `Pin | Move | Delete` bar can replace it cleanly.
+- **`AppShell` (`app_router.dart`):** The outer `Scaffold` wrapping the responsive 5-tab `NavigationBar` (`Bible`, `Search`, `Notes`, `Social`, `Profile`) and top `ConnectivityBanner`. Automatically hides the 5-tab bar when either `readerSelectionActiveProvider` (Bible verse multi-select) or `notesSelectionActiveProvider` (Notes multi-select) is `true`.
 
 ---
 
-### 3.2 Theme & Reader Preferences (`lib/core/theme/`)
+### 3.2 Theme, Responsive Sizing & Reader Preferences (`lib/core/theme/`)
 
-- **`AppColors` (`app_theme.dart`):** Central color constants enforcing the **3 Main + 1 Sub** minimalist palette for both light and dark modes (neutral canvas/surface, neutral ink, primary calm blue, and warm amber/bronze sub accent).
+- **`AppColors` (`app_theme.dart`):** Central color constants enforcing the **3 Main + 1 Sub** minimalist palette for both light and dark modes (with WCAG AA-compliant `lightInkMuted: #5F6672`).
 - **`AppTheme` (`app_theme.dart`):** Builds `AppTheme.light()` and `AppTheme.dark()` `ThemeData` (flat AppBars, borderless rounded cards, pill input decoration, clean `NavigationBarThemeData`, dialogs, and bottom sheets).
 - **`TestamentPalette` (`app_theme.dart`):** Maps Old Testament books (`bookId < 40`) to the warm bronze **Sub Color** and New Testament books (`bookId >= 40`) to the calm blue **Primary Color** (`of`, `forTestamentCode`, `forBookId`).
-- **`ReaderSettings` (`reader_settings_provider.dart`):** Immutable snapshot holding `fontSize` (default `18.0`), `isDarkMode`, `lastBookId`, and `lastChapter`.
-- **`ReaderSettingsNotifier` (`reader_settings_provider.dart`):** `StateNotifier<ReaderSettings>` that loads initial values from `SharedPreferences` and persists updates via `setFontSize()` (clamped `14..28`), `setDarkMode()`, and `saveLastPassage()`.
+- **`ResponsiveLayout`, `ResponsiveContext` & `AdaptiveContent` (`responsive.dart`):** Shared responsive breakpoints (`360dp` compact phones, `600dp` tablets, `720dp` max centered reading column) powering adaptive padding, dynamic `LayoutBuilder` grid column counts, and balanced scaled Bible font sizes across all mobile device sizes.
+- **`ReaderSettings` (`reader_settings_provider.dart`):** Immutable snapshot holding `fontSize` (default `18.0`), `isDarkMode`, `translation` (`BibleTranslation.kjv` or `BibleTranslation.tagalog`), `lastBookId`, and `lastChapter`.
+- **`ReaderSettingsNotifier` (`reader_settings_provider.dart`):** `StateNotifier<ReaderSettings>` that loads initial values from `SharedPreferences` and persists updates via `setFontSize()` (clamped `14..28`), `setDarkMode()`, `setTranslation()`, and `saveLastPassage()`.
 
 ---
 
@@ -338,12 +343,12 @@ This section walks through **every class in `lib/`**, grouped in the order the a
 ### 3.5 Module 1 — KJV Bible Reader (`lib/features/bible_reader/`)
 
 - **`BibleReaderState` (`bible_reader_controller.dart`):** Holds the currently displayed `book`, `chapter`, `verses`, optional highlight range (`highlightedVerseStart`..`highlightedVerseEnd`), and `highlightToken` (incremented on every jump so repeated redirects still scroll). Helper `isVerseHighlighted(verseNumber)` checks if a verse falls within the highlighted range.
-- **`BibleReaderController` (`bible_reader_controller.dart`):** `StateNotifier<BibleReaderState>`. Loads the last-read chapter on launch, handles `openPassage()` / `openAnchor()` (and saves last-read chapter to `ReaderSettingsNotifier`), `nextChapter()`, `previousChapter()`, and `clearHighlight()`.
+- **`BibleReaderController` (`bible_reader_controller.dart`):** `StateNotifier<BibleReaderState>`. Loads the last-read chapter on launch, switches seamlessly between KJV and Tagalog via `setDatabase()` while keeping the exact current book/chapter/highlight, and handles `openPassage()`, `openAnchor()`, `nextChapter()`, `previousChapter()`, and `clearHighlight()`. Also exposes `readerSelectionActiveProvider`.
 - **`BibleReaderScreen` (`bible_reader_screen.dart`):** Main launch screen (`ConsumerStatefulWidget`).
-  - Uses `GlobalKey`s per verse + `_scheduleScrollToHighlightedVerse()` to smoothly scroll to redirected verses.
-  - Renders clickable Book & Chapter pills in the AppBar, Bookmarks sheet (`_showBookmarksSheet`), Display Settings sheet (`_showDisplaySettings`), and tap-a-verse action sheet (`_showVerseActions`) with the `Connected verses` (`-`/`+`) stepper.
-- **`_VerseTile` (`bible_reader_screen.dart`):** Renders one verse with bookmark icon, superscript verse number, highlight background, and clickable inline Study Note chips.
-- **`_ChapterFooterBar` (`bible_reader_screen.dart`):** Minimal flat bottom bar with `Prev`, clickable `Ch. X / Y`, and `Next`.
+  - Renders compact Book, Chapter, and `KJV`/`TAG` version toggle pills in the AppBar, Bookmarks sheet (`_showBookmarksSheet`), Display Settings sheet (`_showDisplaySettings` with KJV/Tagalog `SegmentedButton`, dark theme, and font size), and single-verse action sheet (`_showVerseActions` with `Add Note`, `Link to Note`, `Copy Link`, `Bookmark`, `Copy Verse`, `Connected verses` stepper, and `Select Multiple`).
+  - Supports **long-press multi-select of verses** (`_VerseSelectionBottomBar`) with **Add Note**, **Link Note** (`_showLinkToNoteSheet` searchable note picker), **Copy Link** (copies strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`), and **Copy Text**.
+- **`_VerseTile` (`bible_reader_screen.dart`):** Renders one verse with optional selection checkbox/tint, bookmark icon, superscript verse number, highlight background, and clickable inline Study Note chips.
+- **`_ChapterFooterBar` (`bible_reader_screen.dart`):** Compact floating bottom capsule pill (`< Prev | X / Y | Next >`) that minimizes unused space and hides during verse multi-select.
 
 ---
 
@@ -476,3 +481,10 @@ This section walks through **every class in `lib/`**, grouped in the order the a
   - Redesigned `NotesScreen` and `NoteEditorScreen` with a spacious borderless minimalist layout and unified the entire app around a 3 Main + 1 Sub color palette (`AppColors` in `lib/core/theme/app_theme.dart`).
   - Built and uploaded `KJV-Bible-App-v3.apk` (`version: 3.0.0+3`, 65.0 MB, Drive ID `1NJ9ZMkMKKSaQODGZMdTIgR-8YzGiUvIS`) to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`).
 - **2026-12-02 (v4 Rebrand — The EBible):** Renamed the app to **The EBible** (Android label, iOS display name, `MaterialApp.title`, web manifest) and replaced the launcher icon with the "Cross Cover" design in the app's 3+1 palette (`assets/icon/`, generated via `flutter_launcher_icons`, Android adaptive icon on `#E8F1FD`). Built `The-EBible-v4.apk` (`version: 4.0.0+4`). Added the chat-to-chat `handoff` skill in `.claude/skills/handoff/`.
+- **2026-12-06 (EBible Suggestions Pack — Tagalog, Multi-Select Verses, Plain-Text Suggestions, Auto-Sync, Responsive UI & Full-Bleed Icon):**
+  - **Full-Bleed Icon & Name `EBible`:** Removed all whitespace around the launcher icon (full-bleed `#124696` spine + `#1E6CE0` cover + `#D8B27A` amber cross across Android adaptive/legacy, iOS, and Web; removed `16%` adaptive inset in `ic_launcher.xml`) and renamed display labels everywhere to **EBible**.
+  - **Offline Tagalog Bible (`Ang Dating Biblia 1905`):** Built bundled `assets/db/tagalog.db` (66 books, 31,102 verses, Unicode FTS5) via `scripts/build_tagalog_db.py`, added `BibleTranslation` + `activeBibleDatabaseProvider`, one-tap `KJV`/`TAG` switcher in Reader/Search AppBars and Display Settings, and bilingual English/Tagalog book aliases.
+  - **Concise Prev/Next & Responsive UI:** Replaced full-width footer with a slim floating `Prev | Ch / Total | Next` capsule in `BibleReaderScreen`; added `lib/core/theme/responsive.dart` (`ResponsiveLayout`, `AdaptiveContent`), clamped system text scaling (`0.85..1.35`), dynamic `LayoutBuilder` grids, and compact AppBar actions verified overflow-free from `320×568` phones up to `800×1280` tablets.
+  - **Plain-Text Verse Suggestions Without `@`:** Added `VerseMentionParser.detectActiveMentionOrPlainText` (up to 3 guided `Book → Chapter → Verse` suggestions without requiring `@`, plus dismiss `×` button) in `NoteEditorScreen`.
+  - **Bible Verse Multi-Select:** Added long-press multi-select in `BibleReaderScreen` (`_VerseSelectionBottomBar` + single-verse sheet upgrades) with **Add Note**, **Link to Note** (`AppDatabase.appendAnchorsToNote` + searchable note picker sheet), **Copy Link** (copies strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`), and **Copy Text**.
+  - **Automatic Note Ownership & Cloud Upload:** Fixed `NoteEditorScreen` to stamp `ownerId` from the active `AuthSession`, added `SyncService.scheduleSync()` + `SyncService.syncNow()` auto-migration (`migrateGuestNotesToUser` + `enqueueUnsyncedNotesForUser`), startup background sync in `KjvBibleApp`, account-scoped note queries, and a sync status button in `NotesScreen`.

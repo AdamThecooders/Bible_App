@@ -275,6 +275,7 @@ class AppDatabase extends _$AppDatabase {
     String? category,
     String? searchQuery,
     bool onlyImported = false,
+    String? ownerId,
   }) {
     final query = select(notes)
       ..where((n) => n.isDeleted.equals(false))
@@ -283,6 +284,9 @@ class AppDatabase extends _$AppDatabase {
         (n) => OrderingTerm.desc(n.updatedAt),
       ]);
 
+    if (ownerId != null) {
+      query.where((n) => n.ownerId.equals(ownerId) | n.ownerId.isNull());
+    }
     if (onlyImported) {
       query.where((n) => n.isImported.equals(true));
     } else if (category != null && category != 'All') {
@@ -310,14 +314,17 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<List<NoteWithAnchors>> getAllActiveNotes() async {
-    final noteRows = await (select(notes)
-          ..where((n) => n.isDeleted.equals(false))
-          ..orderBy([
-            (n) => OrderingTerm.desc(n.isPinned),
-            (n) => OrderingTerm.desc(n.updatedAt),
-          ]))
-        .get();
+  Future<List<NoteWithAnchors>> getAllActiveNotes({String? ownerId}) async {
+    final query = select(notes)
+      ..where((n) => n.isDeleted.equals(false))
+      ..orderBy([
+        (n) => OrderingTerm.desc(n.isPinned),
+        (n) => OrderingTerm.desc(n.updatedAt),
+      ]);
+    if (ownerId != null) {
+      query.where((n) => n.ownerId.equals(ownerId) | n.ownerId.isNull());
+    }
+    final noteRows = await query.get();
     final grouped = await _loadAnchorsForNotes(
       noteRows.map((n) => n.id).toList(growable: false),
     );
@@ -415,6 +422,43 @@ class AppDatabase extends _$AppDatabase {
     return noteId;
   }
 
+  /// Appends [newAnchors] to an existing note without removing existing links,
+  /// updating `updatedAt` and queueing the note for cloud sync.
+  Future<NoteWithAnchors?> appendAnchorsToNote({
+    required String noteId,
+    required List<VerseAnchor> newAnchors,
+    String? ownerId,
+  }) async {
+    if (newAnchors.isEmpty) return getNoteById(noteId);
+    final nowUtc = DateTime.now().toUtc();
+
+    await transaction(() async {
+      final existing = await (select(notes)..where((n) => n.id.equals(noteId)))
+          .getSingleOrNull();
+      if (existing == null || existing.isDeleted) return;
+
+      final currentGrouped = await _loadAnchorsForNotes([noteId]);
+      final merged = List<VerseAnchor>.from(currentGrouped[noteId] ?? const []);
+      for (final anchor in newAnchors) {
+        if (!merged.contains(anchor)) {
+          merged.add(anchor);
+        }
+      }
+
+      await (update(notes)..where((n) => n.id.equals(noteId))).write(
+        NotesCompanion(
+          ownerId: Value(existing.ownerId ?? ownerId),
+          updatedAt: Value(nowUtc),
+          syncStatus: const Value('pending'),
+        ),
+      );
+      await _replaceAnchors(noteId: noteId, anchors: merged);
+      await _enqueueSync(noteId: noteId, operation: 'upsert', nowUtc: nowUtc);
+    });
+
+    return getNoteById(noteId);
+  }
+
   /// Soft-deletes a note so offline deletions never collide during cloud sync.
   Future<void> softDeleteNote(String noteId) => softDeleteNotes([noteId]);
 
@@ -505,6 +549,35 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       return count;
+    });
+  }
+
+  /// Ensures every local note belonging to [userId] whose `syncStatus` is not
+  /// `'synced'` has an entry in `PendingSyncQueue` before upload.
+  Future<int> enqueueUnsyncedNotesForUser(String userId) async {
+    return transaction(() async {
+      final unsyncedRows = await (select(notes)
+            ..where(
+              (n) =>
+                  n.ownerId.equals(userId) & n.syncStatus.equals('synced').not(),
+            ))
+          .get();
+      if (unsyncedRows.isEmpty) return 0;
+
+      final existingQueue = await select(pendingSyncQueue).get();
+      final queuedIds = existingQueue.map((q) => q.entityId).toSet();
+      final nowUtc = DateTime.now().toUtc();
+      var added = 0;
+      for (final row in unsyncedRows) {
+        if (queuedIds.contains(row.id)) continue;
+        await _enqueueSync(
+          noteId: row.id,
+          operation: row.isDeleted ? 'delete' : 'upsert',
+          nowUtc: nowUtc,
+        );
+        added++;
+      }
+      return added;
     });
   }
 

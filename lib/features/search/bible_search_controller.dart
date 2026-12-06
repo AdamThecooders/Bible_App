@@ -34,8 +34,24 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
     _allBooks = _db.getBooks();
   }
 
-  final KjvDatabase _db;
-  late final List<BibleBook> _allBooks;
+  KjvDatabase _db;
+  List<BibleBook> _allBooks = const [];
+
+  void setDatabase(KjvDatabase db) {
+    if (identical(_db, db)) return;
+    _db = db;
+    _allBooks = _db.getBooks();
+    final updatedBook = state.selectedBook != null
+        ? _db.getBookById(state.selectedBook!.id)
+        : null;
+    _runSearch(
+      query: state.query,
+      testament: state.testament,
+      selectedBook: updatedBook,
+      selectedChapter: updatedBook == null ? null : state.selectedChapter,
+      exactPhrase: state.exactPhrase,
+    );
+  }
 
   List<BibleBook> getBooks({
     TestamentFilter testament = TestamentFilter.all,
@@ -177,6 +193,10 @@ class BibleSearchController extends StateNotifier<BibleSearchState> {
 
 final bibleSearchControllerProvider =
     StateNotifierProvider<BibleSearchController, BibleSearchState>((ref) {
-  final db = ref.watch(kjvDatabaseProvider);
-  return BibleSearchController(db);
+  final initialDb = ref.read(activeBibleDatabaseProvider);
+  final controller = BibleSearchController(initialDb);
+  ref.listen<KjvDatabase>(activeBibleDatabaseProvider, (_, nextDb) {
+    controller.setDatabase(nextDb);
+  });
+  return controller;
 });

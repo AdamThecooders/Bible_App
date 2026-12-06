@@ -13,7 +13,7 @@ class AppColors {
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceMuted = Color(0xFFECEEF0);
   static const Color lightInk = Color(0xFF1A1C1E);
-  static const Color lightInkMuted = Color(0xFF6B7280);
+  static const Color lightInkMuted = Color(0xFF5F6672);
   static const Color lightDivider = Color(0xFFE6E8EC);
 
   static const Color lightPrimary = Color(0xFF1E6CE0);

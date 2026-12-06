@@ -572,7 +572,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         ref.watch(conversationStreamProvider(widget.conversationId));
     final messagesAsync =
         ref.watch(messagesStreamProvider(widget.conversationId));
-    final kjvDb = ref.watch(kjvDatabaseProvider);
+    final kjvDb = ref.watch(activeBibleDatabaseProvider);
     final theme = Theme.of(context);
 
     final conv = convAsync.valueOrNull;

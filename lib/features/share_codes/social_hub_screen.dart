@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import '../chat/chat_repository.dart';
 import '../chat/chats_tab.dart';
 import '../friends/friends_repository.dart';
@@ -48,12 +49,14 @@ class SocialHubScreen extends ConsumerWidget {
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            ChatsTab(),
-            FriendsTab(),
-            _ShareCodesTab(),
-          ],
+        body: const AdaptiveContent(
+          child: TabBarView(
+            children: [
+              ChatsTab(),
+              FriendsTab(),
+              _ShareCodesTab(),
+            ],
+          ),
         ),
       ),
     );

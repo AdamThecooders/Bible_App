@@ -8,11 +8,14 @@ import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/kjv_database.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/responsive.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../../core/verse_link/verse_mention_parser.dart';
+import '../auth/auth_providers.dart';
 import '../bible_reader/bible_reader_controller.dart';
 import '../search/scripture_picker_sheet.dart';
 import 'notes_controller.dart';
+import 'sync/sync_service.dart';
 import 'verse_link_text_controller.dart';
 
 class _EditorSnapshot {
@@ -81,6 +84,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   ActiveMention? _activeMention;
   List<VerseMentionSuggestion> _suggestions = const [];
   InlineVerseMatch? _cursorLinkMatch;
+  int? _dismissedPlainMentionStart;
   bool _isPreviewMode = false;
   bool _isApplyingProgrammaticEdit = false;
   bool _saving = false;
@@ -106,7 +110,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void initState() {
     super.initState();
     final existing = widget.existingNote;
-    final kjvDb = ref.read(kjvDatabaseProvider);
+    final kjvDb = ref.read(activeBibleDatabaseProvider);
     _noteId = existing?.note.id;
     _books = kjvDb.getBooks();
     _category = existing?.note.category ?? noteCategories.first;
@@ -359,13 +363,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _inFlightDraftSave = completer.future;
     try {
       final db = ref.read(appDatabaseProvider);
-      final kjvDb = ref.read(kjvDatabaseProvider);
+      final kjvDb = ref.read(activeBibleDatabaseProvider);
       final title = _titleController.text.trim();
       final body = _bodyController.text;
       _refreshAutoAnchors(title: title, body: body, kjvDb: kjvDb);
+      final ownerId =
+          widget.existingNote?.note.ownerId ??
+          ref.read(authSessionProvider)?.userId;
       final savedId = await db.upsertNote(
         id: _noteId,
-        ownerId: widget.existingNote?.note.ownerId,
+        ownerId: ownerId,
         title: title,
         body: body,
         category: _category,
@@ -379,6 +386,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           noteId: savedId,
         );
       }
+      ref.read(syncServiceProvider.notifier).scheduleSync();
       if (mounted) {
         setState(() {
           _hasPersistedDraft = true;
@@ -408,7 +416,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _refreshAutoAnchors(
       title: text,
       body: _bodyController.text,
-      kjvDb: ref.read(kjvDatabaseProvider),
+      kjvDb: ref.read(activeBibleDatabaseProvider),
     );
     _recordHistory(
       field: 'title',
@@ -428,7 +436,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final isDeleting = delta < 0;
     _lastBodyText = text;
 
-    final kjvDb = ref.read(kjvDatabaseProvider);
+    final kjvDb = ref.read(activeBibleDatabaseProvider);
     var anchorsChanged = false;
     if (textChanged) {
       _hasUserEdited = true;
@@ -483,20 +491,33 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       }
     }
 
-    final active = VerseMentionParser.detectActiveMention(text, cursor);
+    final active = VerseMentionParser.detectActiveMentionOrPlainText(
+      text: text,
+      cursorOffset: cursor,
+      books: _books,
+      kjvDb: kjvDb,
+    );
     if (active != null) {
-      final results = VerseMentionParser.suggest(
-        query: active.query,
-        books: _books,
-        kjvDb: kjvDb,
-        maxResults: 3,
-      );
-      setState(() {
-        _activeMention = active;
-        _suggestions = results;
-        _cursorLinkMatch = null;
-      });
-      return;
+      if (active.hasAtPrefix || active.start != _dismissedPlainMentionStart) {
+        if (active.hasAtPrefix) _dismissedPlainMentionStart = null;
+        final results = VerseMentionParser.suggest(
+          query: active.query,
+          books: _books,
+          kjvDb: kjvDb,
+          maxResults: 3,
+          allowFuzzy: active.hasAtPrefix,
+        );
+        if (results.isNotEmpty) {
+          setState(() {
+            _activeMention = active;
+            _suggestions = results;
+            _cursorLinkMatch = null;
+          });
+          return;
+        }
+      }
+    } else {
+      _dismissedPlainMentionStart = null;
     }
 
     InlineVerseMatch? tappedLink;
@@ -534,7 +555,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final after = text.substring(active.end);
 
     if (!suggestion.isFinalVerse) {
-      final token = suggestion.insertionToken;
+      final token = suggestion.insertionTokenFor(
+        includeAtPrefix: active.hasAtPrefix,
+      );
       final newText = text.substring(0, active.start) + token + after;
       final newCursor = active.start + token.length;
 
@@ -553,19 +576,25 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _recordHistory(field: 'body', forceNewCheckpoint: true);
       _scheduleAutoSave();
 
-      final kjvDb = ref.read(kjvDatabaseProvider);
-      final nextActive =
-          VerseMentionParser.detectActiveMention(newText, newCursor);
+      final kjvDb = ref.read(activeBibleDatabaseProvider);
+      final nextActive = VerseMentionParser.detectActiveMentionOrPlainText(
+        text: newText,
+        cursorOffset: newCursor,
+        books: _books,
+        kjvDb: kjvDb,
+      );
       final nextSuggestions = nextActive != null
           ? VerseMentionParser.suggest(
               query: nextActive.query,
               books: _books,
               kjvDb: kjvDb,
               maxResults: 3,
+              allowFuzzy: nextActive.hasAtPrefix,
             )
           : const <VerseMentionSuggestion>[];
 
       setState(() {
+        _dismissedPlainMentionStart = null;
         _activeMention = nextActive;
         _suggestions = nextSuggestions;
         _cursorLinkMatch = null;
@@ -598,7 +627,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     required int newCursorOffset,
     required VerseAnchor anchor,
   }) {
-    final kjvDb = ref.read(kjvDatabaseProvider);
+    final kjvDb = ref.read(activeBibleDatabaseProvider);
     _isApplyingProgrammaticEdit = true;
     try {
       _dismissedAutoAnchors.remove(anchor);
@@ -651,7 +680,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
     if (!mounted) return;
     if (anchor != null) {
-      final kjvDb = ref.read(kjvDatabaseProvider);
+      final kjvDb = ref.read(activeBibleDatabaseProvider);
       _dismissedAutoAnchors.remove(anchor);
       final alreadyAttached = _anchors.contains(anchor);
       if (!_manualAnchors.contains(anchor)) {
@@ -757,7 +786,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   Future<void> _saveNote() async {
     _autoSaveTimer?.cancel();
-    final kjvDb = ref.read(kjvDatabaseProvider);
+    final kjvDb = ref.read(activeBibleDatabaseProvider);
     final resolved = VerseMentionParser.resolveAllMentions(
       text: _bodyController.text,
       books: _books,
@@ -790,9 +819,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     setState(() => _saving = true);
     try {
       final db = ref.read(appDatabaseProvider);
+      final ownerId =
+          widget.existingNote?.note.ownerId ??
+          ref.read(authSessionProvider)?.userId;
       final savedId = await db.upsertNote(
         id: _noteId,
-        ownerId: widget.existingNote?.note.ownerId,
+        ownerId: ownerId,
         title: title,
         body: body,
         category: _category,
@@ -806,6 +838,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           noteId: savedId,
         );
       }
+      ref.read(syncServiceProvider.notifier).scheduleSync(delay: Duration.zero);
       _hasUserEdited = false;
       if (mounted) Navigator.of(context).pop(savedId);
     } finally {
@@ -838,6 +871,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _autoSaveTimer?.cancel();
     _deleted = true;
     await ref.read(appDatabaseProvider).softDeleteNote(id);
+    ref.read(syncServiceProvider.notifier).scheduleSync(delay: Duration.zero);
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -913,6 +947,30 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        key: const ValueKey('verse_suggestions_dismiss'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          setState(() {
+                            if (_activeMention != null &&
+                                !_activeMention!.hasAtPrefix) {
+                              _dismissedPlainMentionStart =
+                                  _activeMention!.start;
+                            }
+                            _activeMention = null;
+                            _suggestions = const [];
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.close,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -1022,21 +1080,39 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   IconButton(
                     key: const ValueKey('note_undo_button'),
                     tooltip: 'Undo',
-                    icon: const Icon(Icons.undo_rounded, size: 22),
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    icon: const Icon(Icons.undo_rounded, size: 21),
                     onPressed: _canUndo ? _undo : null,
                   ),
                   IconButton(
                     key: const ValueKey('note_redo_button'),
                     tooltip: 'Redo',
-                    icon: const Icon(Icons.redo_rounded, size: 22),
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    icon: const Icon(Icons.redo_rounded, size: 21),
                     onPressed: _canRedo ? _redo : null,
                   ),
                   IconButton(
                     key: const ValueKey('note_pin_button'),
                     tooltip: _isPinned ? 'Unpin' : 'Pin',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     icon: Icon(
                       _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                      size: 20,
+                      size: 19,
                       color: _isPinned ? theme.colorScheme.primary : null,
                     ),
                     onPressed: () {
@@ -1050,11 +1126,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   ),
                   IconButton(
                     tooltip: _isPreviewMode ? 'Edit' : 'Read links',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     icon: Icon(
                       _isPreviewMode
                           ? Icons.edit_outlined
                           : Icons.visibility_outlined,
-                      size: 20,
+                      size: 19,
                     ),
                     onPressed: () =>
                         setState(() => _isPreviewMode = !_isPreviewMode),
@@ -1062,13 +1144,26 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   if (_isEditing)
                     IconButton(
                       tooltip: 'Delete',
-                      icon: const Icon(Icons.delete_outline_rounded, size: 21),
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      constraints:
+                          const BoxConstraints(minWidth: 36, minHeight: 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
                       onPressed: _saving ? null : _deleteNote,
                     ),
                   IconButton(
                     key: const ValueKey('note_save_button'),
                     tooltip: 'Save',
-                    icon: const Icon(Icons.check_rounded, size: 24),
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    icon: const Icon(Icons.check_rounded, size: 23),
                     onPressed: _saving ? null : _saveNote,
                   ),
                   const SizedBox(width: 4),
@@ -1081,8 +1176,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           child: Column(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                child: AdaptiveContent(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      context.isCompactPhone ? 14 : 20,
+                      4,
+                      context.isCompactPhone ? 14 : 20,
+                      32,
+                    ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1210,7 +1311,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                 onPressed: () => _jumpToAnchor(_anchors[i]),
                                 onDeleted: () {
                                   final removed = _anchors[i];
-                                  final kjvDb = ref.read(kjvDatabaseProvider);
+                                  final kjvDb = ref.read(activeBibleDatabaseProvider);
                                   final detected = _detectAnchorsInFields(
                                     title: _titleController.text,
                                     body: _bodyController.text,
@@ -1311,7 +1412,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                   text: _bodyController.text,
                                   anchors: _anchors,
                                   books: _books,
-                                  kjvDb: ref.read(kjvDatabaseProvider),
+                                  kjvDb: ref.read(activeBibleDatabaseProvider),
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     fontSize: 16,
                                     height: 1.65,
@@ -1350,6 +1451,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         ),
                     ],
                   ),
+                ),
                 ),
               ),
               _buildBottomSuggestionsBar(theme, linkColor),

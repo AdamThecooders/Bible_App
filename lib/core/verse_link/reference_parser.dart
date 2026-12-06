@@ -6,7 +6,7 @@ class ReferenceParser {
   ReferenceParser._();
 
   static final RegExp _refPattern = RegExp(
-    r'^\s*([1-3]?\s*[a-zA-Z][a-zA-Z\s\.]{0,30}?)\s*(\d+)(?:\s*[:\.\s]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$',
+    r'^\s*([1-3]?\s*[a-zA-Z][a-zA-Z\s\.\-]{0,34}?)\s*(\d+)(?:\s*[:\.\s]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$',
   );
 
   static const Map<String, int> _aliases = {
@@ -76,6 +76,62 @@ class ReferenceParser {
     '3john': 64, '3jhn': 64, '3jn': 64, '3jo': 64, 'iiijohn': 64,
     'jude': 65, 'jud': 65, 'jd': 65,
     'rev': 66, 're': 66, 'rv': 66, 'revelation': 66, 'revelations': 66,
+    // Tagalog (Ang Dating Biblia / Ang Biblia) book names & abbreviations
+    'exodo': 2,
+    'levitico': 3,
+    'mgabilang': 4, 'bilang': 4, 'bil': 4,
+    'deuteronomio': 5,
+    'josue': 6,
+    'mgahukom': 7, 'hukom': 7, 'huk': 7,
+    '1mgahari': 11, '1hari': 11, '1har': 11,
+    '2mgahari': 12, '2hari': 12, '2har': 12,
+    '1mgacronica': 13, '1cronica': 13, '1cro': 13,
+    '2mgacronica': 14, '2cronica': 14, '2cro': 14,
+    'nehemias': 16,
+    'ester': 17,
+    'mgaawit': 19, 'awit': 19,
+    'mgakawikaan': 20, 'kawikaan': 20, 'kaw': 20,
+    'mangangaral': 21, 'mang': 21, 'eclesiastes': 21,
+    'awitnisolomon': 22, 'awitngmgaawit': 22, 'awits': 22,
+    'isaias': 23,
+    'jeremias': 24,
+    'mgapanaghoy': 25, 'panaghoy': 25, 'pan': 25,
+    'oseas': 28, 'ose': 28,
+    'obadias': 31, 'oba': 31,
+    'jonas': 32,
+    'mikas': 33, 'mik': 33,
+    'habacuc': 35, 'habakuk': 35,
+    'zefanias': 36, 'zef': 36,
+    'hagai': 37,
+    'zacarias': 38, 'zac': 38,
+    'malachias': 39, 'malakias': 39,
+    'mateo': 40,
+    'marcos': 41, 'mar': 41,
+    'lucas': 42, 'luc': 42,
+    'juan': 43,
+    'mgagawa': 44, 'gawa': 44,
+    'mgaromano': 45, 'mgatagaroma': 45, 'romano': 45, 'roma': 45,
+    '1mgacorinto': 46, '1mgatagacorinto': 46, '1corinto': 46,
+    '2mgacorinto': 47, '2mgatagacorinto': 47, '2corinto': 47,
+    'mgatagagalacia': 48, 'mgagalacia': 48, 'galacia': 48,
+    'mgaefeso': 49, 'mgatagaefeso': 49, 'efeso': 49, 'efe': 49,
+    'mgatagafilipos': 50, 'mgafilipos': 50, 'filipos': 50, 'fil': 50,
+    'mgatagacolosas': 51, 'mgacolosas': 51, 'colosas': 51,
+    '1mgatagatesalonica': 52, '1mgatesalonica': 52, '1tesalonica': 52, '1tes': 52,
+    '2mgatagatesalonica': 53, '2mgatesalonica': 53, '2tesalonica': 53, '2tes': 53,
+    '1timoteo': 54,
+    '2timoteo': 55,
+    'tito': 56,
+    'filemon': 57, 'flm': 57,
+    'mgahebreo': 58, 'hebreo': 58,
+    'santiago': 59, 'san': 59,
+    '1pedro': 60, '1ped': 60,
+    '2pedro': 61, '2ped': 61,
+    '1juan': 62,
+    '2juan': 63,
+    '3juan': 64,
+    'judas': 65,
+    'pahayag': 66, 'pah': 66,
   };
 
   /// Attempts to parse [input] into a [VerseAnchor] validated against [books].
@@ -153,7 +209,7 @@ class ReferenceParser {
   }
 
   static String _normalizeBookToken(String raw) {
-    var cleaned = raw.toLowerCase().replaceAll(RegExp(r'[\.\s]+'), '');
+    var cleaned = raw.toLowerCase().replaceAll(RegExp(r'[\.\s\-]+'), '');
     cleaned = cleaned
         .replaceFirst(RegExp(r'^1st'), '1')
         .replaceFirst(RegExp(r'^2nd'), '2')

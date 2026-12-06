@@ -63,8 +63,23 @@ class BibleReaderController extends StateNotifier<BibleReaderState> {
   BibleReaderController(this._db, this._settingsNotifier, ReaderSettings initial)
       : super(_loadInitialState(_db, initial));
 
-  final KjvDatabase _db;
+  KjvDatabase _db;
   final ReaderSettingsNotifier _settingsNotifier;
+
+  /// Switches the active translation DB in-place while keeping the exact
+  /// current book, chapter, and any active verse highlight intact.
+  void setDatabase(KjvDatabase db) {
+    if (identical(_db, db)) return;
+    _db = db;
+    final book = _db.getBookById(state.book.id) ?? _db.getBookById(1)!;
+    final safeChapter = state.chapter.clamp(1, book.chapterCount);
+    final verses = _db.getChapterVerses(book.id, safeChapter);
+    state = state.copyWith(
+      book: book,
+      chapter: safeChapter,
+      verses: verses,
+    );
+  }
 
   static BibleReaderState _loadInitialState(
     KjvDatabase db,
@@ -142,12 +157,19 @@ class BibleReaderController extends StateNotifier<BibleReaderState> {
   }
 }
 
+final readerSelectionActiveProvider = StateProvider<bool>((ref) => false);
+
 final bibleReaderControllerProvider =
     StateNotifierProvider<BibleReaderController, BibleReaderState>((ref) {
-  final db = ref.watch(kjvDatabaseProvider);
+  final initialDb = ref.read(activeBibleDatabaseProvider);
   final settingsNotifier = ref.read(readerSettingsProvider.notifier);
   final initialSettings = ref.read(readerSettingsProvider);
-  return BibleReaderController(db, settingsNotifier, initialSettings);
+  final controller =
+      BibleReaderController(initialDb, settingsNotifier, initialSettings);
+  ref.listen<KjvDatabase>(activeBibleDatabaseProvider, (_, nextDb) {
+    controller.setDatabase(nextDb);
+  });
+  return controller;
 });
 
 final allBookmarksWithNotesProvider =

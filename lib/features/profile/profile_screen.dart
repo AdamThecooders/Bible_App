@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/database_providers.dart';
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import '../auth/auth_providers.dart';
 import '../notes/sync/sync_service.dart';
 import '../share_codes/share_code_models.dart';
@@ -229,9 +230,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           if (profile == null) return const SizedBox.shrink();
           _syncControllersIfNeeded(profile);
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return AdaptiveContent(
+            child: ListView(
+              padding: EdgeInsets.all(context.pagePadding),
+              children: [
               Row(
                 children: [
                   CircleAvatar(
@@ -443,6 +445,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onPressed: _confirmSignOut,
               ),
             ],
+          ),
           );
         },
       ),

@@ -7,10 +7,13 @@ import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/kjv_database.dart';
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import '../../core/verse_link/verse_anchor.dart';
+import '../auth/auth_providers.dart';
 import '../bible_reader/bible_reader_controller.dart';
 import 'note_editor_screen.dart';
 import 'notes_controller.dart';
+import 'sync/sync_service.dart';
 import 'verse_link_text_controller.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
@@ -75,6 +78,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     if (selectedNotes.isEmpty) return;
     final ids = selectedNotes.map((n) => n.note.id).toList(growable: false);
     await ref.read(appDatabaseProvider).setNotesPinned(ids, shouldPin);
+    ref.read(syncServiceProvider.notifier).scheduleSync(delay: Duration.zero);
     if (!mounted) return;
     _clearSelection();
     final label = ids.length == 1 ? '1 note' : '${ids.length} notes';
@@ -144,6 +148,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     if (chosen == null || !mounted) return;
     final ids = selectedNotes.map((n) => n.note.id).toList(growable: false);
     await ref.read(appDatabaseProvider).setNotesCategory(ids, chosen);
+    ref.read(syncServiceProvider.notifier).scheduleSync(delay: Duration.zero);
     if (!mounted) return;
     _clearSelection();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -174,6 +179,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     if (confirmed != true || !mounted) return;
     final ids = selectedNotes.map((n) => n.note.id).toList(growable: false);
     await ref.read(appDatabaseProvider).softDeleteNotes(ids);
+    ref.read(syncServiceProvider.notifier).scheduleSync(delay: Duration.zero);
     if (!mounted) return;
     _clearSelection();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -188,7 +194,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final notesAsync = ref.watch(activeNotesStreamProvider);
     final selectedCategory = ref.watch(selectedNoteCategoryProvider);
     final searchQuery = ref.watch(notesSearchQueryProvider);
-    final kjvDb = ref.read(kjvDatabaseProvider);
+    final kjvDb = ref.watch(activeBibleDatabaseProvider);
     final books = kjvDb.getBooks();
     final theme = Theme.of(context);
 
@@ -253,6 +259,44 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             : AppBar(
                 title: const Text('Notes'),
                 actions: [
+                  if (ref.watch(isAuthenticatedProvider))
+                    Builder(
+                      builder: (context) {
+                        final syncState = ref.watch(syncServiceProvider);
+                        final pending =
+                            ref.watch(pendingSyncCountProvider).valueOrNull ??
+                                0;
+                        return IconButton(
+                          key: const ValueKey('notes_sync_status_button'),
+                          tooltip: syncState.isSyncing
+                              ? 'Syncing notes...'
+                              : (pending > 0
+                                  ? 'Upload $pending pending note(s)'
+                                  : 'Notes synced to account'),
+                          icon: syncState.isSyncing
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  pending > 0
+                                      ? Icons.cloud_upload_outlined
+                                      : Icons.cloud_done_outlined,
+                                  color: pending > 0
+                                      ? theme.colorScheme.secondary
+                                      : theme.colorScheme.primary,
+                                ),
+                          onPressed: syncState.isSyncing
+                              ? null
+                              : () => ref
+                                  .read(syncServiceProvider.notifier)
+                                  .syncNow(),
+                        );
+                      },
+                    ),
                   IconButton(
                     tooltip: 'Import Note Code',
                     icon: const Icon(Icons.download_for_offline_outlined),
@@ -306,11 +350,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                 onDelete: () => _confirmBulkDelete(selectedNotes),
               )
             : null,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        body: AdaptiveContent(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  context.pagePadding,
+                  4,
+                  context.pagePadding,
+                  8,
+                ),
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
@@ -490,6 +540,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -699,26 +750,33 @@ class _NoteCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.6),
-                            shape: BoxShape.circle,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.6),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              note.category,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          note.category,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (isUntitled) ...[
-                          const SizedBox(width: 8),
+                        if (isUntitled)
                           Text(
                             'Draft',
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -726,9 +784,7 @@ class _NoteCard extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                        if (note.isImported) ...[
-                          const SizedBox(width: 8),
+                        if (note.isImported)
                           Text(
                             'Imported',
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -736,8 +792,6 @@ class _NoteCard extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                        const SizedBox(width: 10),
                         Text(
                           _formatTimestamp(note.updatedAt),
                           style: theme.textTheme.labelSmall?.copyWith(

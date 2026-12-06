@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../verse_link/verse_anchor.dart';
+import 'bible_translation.dart';
 
 class BibleVerse {
   const BibleVerse({
@@ -48,22 +49,24 @@ class BibleSearchResult {
       );
 }
 
-/// Read-only wrapper around the bundled 66-book KJV SQLite + FTS5 database.
+/// Read-only wrapper around a bundled 66-book SQLite + FTS5 Bible database
+/// (KJV English or Tagalog Ang Biblia 1905).
 class KjvDatabase {
-  KjvDatabase._(this._db);
+  KjvDatabase._(this._db, this.translation);
 
   final Database _db;
-  static const String _assetPath = 'assets/db/kjv.db';
-  static const String _localFileName = 'kjv_v1.db';
+  final BibleTranslation translation;
 
   /// Copies the bundled asset DB into app documents storage on first run
   /// and opens it read-only. Never makes any network calls.
-  static Future<KjvDatabase> openFromAssets() async {
+  static Future<KjvDatabase> openFromAssets({
+    BibleTranslation translation = BibleTranslation.kjv,
+  }) async {
     final docsDir = await getApplicationDocumentsDirectory();
-    final targetFile = File(p.join(docsDir.path, _localFileName));
+    final targetFile = File(p.join(docsDir.path, translation.localFileName));
 
     if (!await targetFile.exists()) {
-      final byteData = await rootBundle.load(_assetPath);
+      final byteData = await rootBundle.load(translation.assetPath);
       final bytes = byteData.buffer.asUint8List(
         byteData.offsetInBytes,
         byteData.lengthInBytes,
@@ -74,13 +77,16 @@ class KjvDatabase {
     }
 
     final db = sqlite3.open(targetFile.path, mode: OpenMode.readOnly);
-    return KjvDatabase._(db);
+    return KjvDatabase._(db, translation);
   }
 
   /// Opens an existing SQLite file directly (used in unit/widget tests).
-  factory KjvDatabase.openFile(String filePath) {
+  factory KjvDatabase.openFile(
+    String filePath, {
+    BibleTranslation translation = BibleTranslation.kjv,
+  }) {
     final db = sqlite3.open(filePath, mode: OpenMode.readOnly);
-    return KjvDatabase._(db);
+    return KjvDatabase._(db, translation);
   }
 
   List<BibleBook> getBooks({String? testament, bool alphabetical = false}) {
@@ -233,7 +239,7 @@ class KjvDatabase {
       trimmed = trimmed.substring(1, trimmed.length - 1).trim();
     }
 
-    final tokens = RegExp(r"[A-Za-z0-9']+")
+    final tokens = RegExp(r"[\p{L}\p{N}']+", unicode: true)
         .allMatches(trimmed)
         .map((m) => m.group(0)!)
         .where((t) => t.isNotEmpty)

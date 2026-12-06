@@ -1,25 +1,31 @@
 # Project Progress & Handoff
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-06
 **Resume with:** "Use the handoff skill and continue development."
 **System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
 
-## Session Handoff (2026-12-02)
-- **Was working on:** Rebranded the app to **The EBible** with a new icon and built **v4.0.0 (`4.0.0+4`)**. Also upgraded the `handoff` skill for chat-to-chat transfer (`.claude/skills/handoff/SKILL.md`, mirrored to `.agents/skills/handoff/SKILL.md`).
-- **Uncommitted changes:** all of this session's work (rename, icon assets + generated Android/iOS/web icons, `pubspec.yaml` version + `flutter_launcher_icons`, handoff skill, docs). Not committed yet.
-- **Waiting on the user:**
-  1. **Upload `The-EBible-v4.apk`** (`build/app/outputs/flutter-apk/The-EBible-v4.apk`, 65.0 MB) to the `KJV Bible App` Drive folder. Claude Code has no Drive access: user uploads by hand, or sets up Google Drive for Desktop / `rclone` (neither installed). Record the Drive file ID here once uploaded.
-  2. **Optional palette fixes** (offered, not approved): darken `lightInkMuted` `#6B7280` → about `#5F6672` (4.47:1 on `#F6F6F7` canvas fails AA), and make sure small chip text on `PrimarySoft`/`SubSoft` uses `onPrimarySoft`/`onSubSoft`.
-- **User preferences from this chat:** Asks "just asking first" before big actions: explain, then act once they say go. Token-conscious: keep changes small and targeted.
-- **First action for the next chat:** Ask whether v4 was uploaded (get the Drive ID), then offer the palette fixes or continue Next Steps item 1 (on-device validation of v4).
+## Session Handoff (2026-12-06)
+- **Was working on:** Implemented all 8 items from the user's `Suggestions` list:
+  1. **Full-bleed app icon (zero whitespace):** Regenerated `assets/icon/app_icon.png` and `assets/icon/app_icon_foreground.png` using only the Bible cover logo (`#124696` spine + `#1E6CE0` cover + `#D8B27A` amber cross), updated `adaptive_icon_background` to `#1E6CE0`, ran `dart run flutter_launcher_icons`, and removed the `16%` `<inset>` in `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`.
+  2. **App display name → `EBible`:** Renamed across Android (`AndroidManifest.xml`), iOS (`Info.plist`), Flutter (`main.dart`), and Web (`web/index.html`, `web/manifest.json`).
+  3. **Concise Prev/Next UI:** Replaced full-width footer bar in `BibleReaderScreen` with a compact floating capsule pill (`< Prev | X / Y | Next >`) that minimizes unused space.
+  4. **Responsive mobile UI:** Added `lib/core/theme/responsive.dart` (`ResponsiveLayout`, `AdaptiveContent`), clamped `MediaQuery.textScaler` (`0.85..1.35`), dynamic `LayoutBuilder` grids in Search/Picker, compact AppBar buttons, and AA-contrast `lightInkMuted` (`#5F6672`); verified zero overflows at `320×568` and `800×1280`.
+  5. **Plain-text verse suggestions without `@` (max 3):** Added `VerseMentionParser.detectActiveMentionOrPlainText` with English + Tagalog aliases and a dismiss `×` button in `NoteEditorScreen`.
+  6. **Automatic note account storage & upload:** Fixed `NoteEditorScreen` to stamp `ownerId` from `authSessionProvider`, added `SyncService.scheduleSync()` + `AppDatabase.enqueueUnsyncedNotesForUser()`, auto-migration on every `syncNow()`, startup background sync in `KjvBibleApp`, account-scoped note queries, and a sync status button in `NotesScreen`.
+  7. **Multi-select Bible verses:** Added long-press multi-select in `BibleReaderScreen` (`_VerseSelectionBottomBar` + single-verse sheet upgrades) with **Add Note**, **Link to Note** (`AppDatabase.appendAnchorsToNote` + searchable note picker), **Copy Link** (copies strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`), and **Copy Text**.
+  8. **Offline Tagalog Bible version:** Built `assets/db/tagalog.db` (66 books, 31,102 verses, Unicode FTS5, public-domain *Ang Dating Biblia 1905*) via `scripts/build_tagalog_db.py`, added `BibleTranslation` + `activeBibleDatabaseProvider`, and wired `KJV`/`TAG` switching across Reader, Search, Picker, Notes, and Chat.
+- **Uncommitted changes:** All changes from this session (icon assets + generated Android/iOS/web icons, app name files, `assets/db/tagalog.db`, `scripts/build_tagalog_db.py`, `lib/core/` + `lib/features/` updates, `test/v5_suggestions_features_test.dart`, `docs/PROGRESS.md`, `docs/SYSTEM_GUIDE.md`). Not committed yet (version in `pubspec.yaml` is still `4.0.0+4`).
+- **Waiting on the user:** Confirm whether to bump version to `5.0.0+5`, build `EBible-v5.apk` (and upload to Google Drive), and commit/push changes.
+- **User preferences from this chat:** Prefers autonomous execution without asking permission on every step ("Always allow to all chat no need to ask me permissions on anything"). Keep updates concise and update both `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` via the handoff skill.
+- **First action for the next chat:** Bump `version:` in `pubspec.yaml` to `5.0.0+5`, build release APK `EBible-v5.apk` (verify label `EBible` & full-bleed adaptive icon), upload to the `KJV Bible App` Drive folder if desired, and run on-device validation of all 8 features.
 
 ## Status
 
 | Phase | Modules | Status |
 | :--- | :--- | :--- |
-| Phase 1 | 1 KJV Reader, 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, Phase 1 + v2/v3 UX unit & widget tests pass, verified on `emulator-5554` in Airplane Mode). |
-| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 tests pass, cold launch + Auth Gate + Airplane Mode offline sheet verified on `emulator-5554`. Enforced 1 share code per note (`noteIds` deployed in `firestore.rules`) and upgraded `@` mentions + plain-text auto-attach for connected verses. |
-| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity)** — `flutter analyze` clean (0 issues), **38/38** tests pass. v3 APK uploaded to Drive; **v4 (`4.0.0+4`, rebrand to The EBible) built, not uploaded yet**. |
+| Phase 1 | 1 Bible Reader (KJV & Tagalog), 2 Search/Sorting, 3 Local Smart Notes | **Done** (`flutter analyze` clean, **44/44** unit & widget tests pass including Tagalog DB, verse multi-select, plain-text suggestions, and 320dp–800dp responsive layout checks). |
+| Phase 2 | 4 Connectivity & Auth Gate, 5 Auth (Firebase Email + Mock Email/SMS OTP `'123456'`), 6 Profile & Codes, 7 Share/Import Codes | **Done (Firebase Provisioned + Mock Toggleable)** — `flutter analyze` clean, all Phase 2 + automatic note ownership/upload tests pass. Enforced 1 share code per note (`noteIds` deployed in `firestore.rules`) and upgraded verse suggestions (with or without `@`) + plain-text auto-attach. |
+| Phase 3 | 8 Friends System, 9 Real-Time Chat (DM & Group Chat) | **Done (Firebase Rules/Indexes Deployed + Mock Parity)** — `flutter analyze` clean (0 issues), **44/44** tests pass. Ready to bump to `v5.0.0+5` and build `EBible-v5.apk`. |
 
 ## Key Decisions
 - **Initial Backend Decision (Superseded for Live Mode): Supabase free tier** was originally implemented behind repository abstractions alongside `MockAuthRepository` (`'123456'`). Removed `supabase_flutter`, `supabase_auth_repository.dart`, `supabase/`, and `docs/SUPABASE_SETUP.md` once Firebase migration completed.
@@ -42,7 +48,13 @@
   - **Long-Press Multi-Select & Pinning:** Upgraded Drift `AppDatabase` to `schemaVersion = 5` adding `isPinned` to `Notes` & `MockCloudNotes`, pinned-first ordering (`isPinned DESC, updatedAt DESC`), and atomic transactional bulk methods (`setNotesPinned`, `setNotesCategory`, `softDeleteNotes`). Added long-press multi-select in `NotesScreen` (top `< N selected` + Select All checkmark, right-aligned circular checkboxes, bottom `Pin | Move | Delete` bar replacing `AppShell` nav while active) + Pin toggle in `NoteEditorScreen`. Synced optional `isPinned` in `RemoteNotePayload`, `SyncService`, and `firestore.rules`.
   - **Minimalist UI & Consistent 3+1 Color Palette (2026-11-29):** Unified `AppTheme` (`AppColors` & `TestamentPalette`) around 3 main colors (neutral canvas/surface, neutral ink, primary calm blue `#1E6CE0`/`#6EA8FE`) + 1 sub color (warm amber/bronze `#9A6B2F`/`#D8B27A`). Redesigned `NotesScreen` (pill search bar, `All ▾` category dropdown, borderless white cards with `• Category  Time`, bottom multi-select action bar) and `NoteEditorScreen` (spacious borderless Title + large body canvas, `• Category | Time` meta row, Undo/Redo/Save directly in AppBar). Trimmed verbose copy, debug chips, and heavy borders across Reader, Search, Picker, Offline banner, Social, Profile, Share/Import, and Auth screens.
 - **Rebrand to "The EBible" (2026-12-02, `version: 4.0.0+4`):** Display name set in `AndroidManifest.xml` (`android:label`), `ios/Runner/Info.plist` (`CFBundleDisplayName`), `MaterialApp.title`, `web/index.html`, `web/manifest.json`. Android `applicationId` stays `com.example.bible_app` so Firebase keeps working. Icon = Concept C "Cross Cover" from the design canvas https://claude.ai/artifact/8ejWum5uTLAQLCQuQ2wncG (blue `#1E6CE0` Bible, `#124696` spine, amber `#D8B27A` cross, `#E8F1FD` tile; app 3+1 palette only). Sources `assets/icon/app_icon.png` (1024, no alpha) + `assets/icon/app_icon_foreground.png` (transparent, book scaled to the adaptive safe zone); generated with `flutter_launcher_icons` (`dart run flutter_launcher_icons`, config in `pubspec.yaml`). PNGs were rendered from SVG with headless Edge (no Pillow on this machine).
-- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 5` in `app_data.db` with `Notes.isPinned`, `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` with 66 books / 31,102 verses + FTS5).
+- **EBible Suggestions Pack (2026-12-06):**
+  - **Full-Bleed Icon & Name `EBible`:** Removed all pale/white margin around the icon (`adaptive_icon_background: "#1E6CE0"`, full-bleed spine + cover + amber cross, removed `16%` adaptive `<inset>` in `ic_launcher.xml`) and simplified app display name to `EBible` across all platforms.
+  - **Offline Tagalog Version (*Ang Dating Biblia 1905*):** Bundled public-domain 66-book / 31,102-verse `assets/db/tagalog.db` with Unicode FTS5 via `scripts/build_tagalog_db.py`, persisted in `ReaderSettings.translation` (`BibleTranslation.kjv` / `BibleTranslation.tagalog`), served via `activeBibleDatabaseProvider` (preserving backwards-compatible `kjvDatabaseProvider` for tests), with one-tap `KJV`/`TAG` toggles and bilingual English/Tagalog book aliases.
+  - **Concise Prev/Next & Responsive Sizing:** Compact floating `< Prev | X / Y | Next >` pill in `BibleReaderScreen`, `lib/core/theme/responsive.dart` (`ResponsiveLayout`, `AdaptiveContent`), clamped `MediaQuery.textScaler` (`0.85..1.35`), dynamic `LayoutBuilder` grids, compact AppBar buttons, and WCAG AA `lightInkMuted` (`#5F6672`).
+  - **Plain-Text Verse Suggestions Without `@` & Multi-Select Verses:** `VerseMentionParser.detectActiveMentionOrPlainText` suggests up to 3 guided `Book → Chapter → Verse` items without `@`; `BibleReaderScreen` long-press multi-select supports **Add Note**, **Link to Note** (`AppDatabase.appendAnchorsToNote`), **Copy Link** (reference only, e.g. `Proverbs 3:1`), and **Copy Text**.
+  - **Automatic Note Ownership & Cloud Upload:** Notes stay local (`ownerId: null`) while signed out, automatically receive `ownerId` when created while signed in, migrate guest notes + enqueue unsynced notes on every `SyncService.syncNow()`, and auto-sync in the background on login, startup, and every note mutation (`SyncService.scheduleSync()`).
+- **Local DB:** `drift` + `sqlite3_flutter_libs` (`schemaVersion = 5` in `app_data.db` with `Notes.isPinned`, `MockFriendships`, `MockConversations`, `MockMessages`, and offline `VerseBookmarks`; bundled read-only `assets/db/kjv.db` & `assets/db/tagalog.db`, each 66 books / 31,102 verses + Unicode FTS5).
 - **State/Routing:** `flutter_riverpod` + `go_router` (`StatefulShellRoute` with Bible/Search/Notes/Social/Profile tabs; Auth Gate redirects gated routes to `/auth/login` with `intendedRoute`).
 - **UI imports:** `package:material_ui/material_ui.dart` (required by Flutter 3.50.1; `flutter/material.dart` is deprecated).
 
@@ -69,8 +81,8 @@
     - Fixed keyboard closing on linked-verse backspace & focus jumping to empty Title in `NoteEditorScreen` (persistent `FocusNode`s, fixed widget slots, `TextFieldTapRegion`, non-focus-stealing suggestions/chips).
     - Enforced **1 share code per note** across `firestore.rules` (deployed live, immutable `noteIds` on `shared_note_packs/{code}`), `FirebaseShareCodeRepository`, `MockShareCodeRepository`, `ShareNotesScreen` (`View Code` lock on already-shared notes), and added share code `Delete` in `ProfileScreen`.
     - Added clickable separate **Book** & **Chapter** selectors (Reader AppBar/footer, `ScripturePickerSheet` breadcrumbs + book filter, `SearchScreen` Book/Chapter FTS5 filters), distinct **New Testament** teal vs **Old Testament** bronze `TestamentPalette`, offline `VerseBookmarks` (Drift v4) bidirectionally linked to Study Notes, **auto-save untitled drafts** (debounced + on exit), **Undo/Redo** toolbar buttons, and **3-step guided bottom suggestions** (`Book → Chapter → Verse`, max 3).
-  - `flutter analyze`: **0 issues**.
-  - `flutter test`: **38/38 passed** (including `notes_suggestions_test.dart`, `ux_enhancements_test.dart`, and `verse_mention_test.dart`).
+  - `flutter analyze`: **0 issues** (2026-12-06).
+  - `flutter test`: **44/44 passed** (including `v5_suggestions_features_test.dart`, `notes_suggestions_test.dart`, `ux_enhancements_test.dart`, and `verse_mention_test.dart`).
   - `firestore.rules` deployed live to `kjv-bible-app-vitech` with backwards-compatible optional `isPinned` support on `users/{uid}/notes/{noteId}`.
   - **Release APKs & Google Drive (`vitech0418@gmail.com` → `KJV Bible App`, ID `1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`):**
     - v1.0.0: `KJV-Bible-App-v1.0.0.apk` (64.5 MB, ID `1bS-yMCAK8OmqnjQlPSrFEQs6Rr6Xgmi2`)
@@ -86,11 +98,14 @@
 - `NoteEditorScreen` and `ChatRoomScreen` verse-link jumps use `popUntil(isFirst)` then `context.go('/bible')`.
 
 ## Next Steps
-1. **On-Device / Emulator Validation of v4 (`The-EBible-v4.apk`) & Phases 2–3 Live Firebase Checklists:**
-   - First action: install `The-EBible-v4.apk` (or run `flutter run` in default live Firebase mode) and verify:
-     1. **v2 Bug Fixes & UX:** Link a verse via 3-step bottom suggestions (`Book → Chapter → Verse`, max 3) without jumping to empty Title; backspace across a linked verse while keyboard stays open; test Undo/Redo; exit an untitled note and verify auto-saved *Untitled Draft*; test clickable Book/Chapter pickers & Search filters, NT teal colors, offline Bookmarks ↔ Notes links, and 1-code-per-note enforcement (`View Code` / `Delete`).
-     2. **Offline / Auth Gate:** Toggle Airplane Mode → cold launch directly into KJV Reader; tap Social/Profile → verify non-blocking `"You are Offline"` sheet.
-     3. **Multi-Account Live Firebase:** Register/sign in User A, B, C; confirm guest notes migrate to Firestore; friend request accept; Rule 5 Public-only code browsing & offline imported verse links (Rule 4); real-time 1-on-1 DM (text, verse card, share code card) and 3-user Group Chat.
+1. **Build Release APK (`EBible-v5.apk`) & Validate on Device/Emulator:**
+   - Bump `version:` in `pubspec.yaml` to `5.0.0+5`, run `flutter build apk --release`, rename to `EBible-v5.apk`, optionally upload to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`), and validate on device:
+     1. **Icon & Name:** Launcher shows **EBible** with full-bleed blue cover + spine + amber cross (zero white border).
+     2. **Tagalog Version:** Toggle `KJV` ↔ `TAG` in Reader & Search (including in Airplane Mode), verify Tagalog *Ang Dating Biblia 1905* verses & FTS5 search.
+     3. **Prev/Next & Responsive UI:** Confirm compact floating `< Prev | X / Y | Next >` pill and clean layout across narrow phones and large screens.
+     4. **Multi-Select Verses:** Long-press verses in Reader → test **Add Note**, **Link Note** (attach to existing note), and **Copy Link** (pastes strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`).
+     5. **Plain-Text Suggestions & Auto Cloud Upload:** Type `Prov` / `Proverbs 13:` in Notes without `@` (up to 3 suggestions); write a guest note offline, sign in, and confirm it auto-uploads to Firestore along with every subsequent note edit.
+     6. **Phases 2–3 Live Firebase:** Friend requests, Rule 5 Public-only code browsing, real-time DM & Group Chat.
 2. **Optional / Future Improvements:**
    - Re-enable email verification or add Firebase Phone/Email OTP if moving beyond Spark free-tier testing.
    - Replace `com.example.bible_app` with a production Android `applicationId` and re-register in Firebase before Play Store release.

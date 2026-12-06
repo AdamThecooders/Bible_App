@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/database/bible_translation.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/kjv_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/reader_settings_provider.dart';
+import '../../core/theme/responsive.dart';
 import '../../core/verse_link/verse_anchor.dart';
+import '../auth/auth_providers.dart';
 import '../notes/note_editor_screen.dart';
+import '../notes/sync/sync_service.dart';
 import '../search/scripture_picker_sheet.dart';
 import 'bible_reader_controller.dart';
 
@@ -23,12 +27,275 @@ class BibleReaderScreen extends ConsumerStatefulWidget {
 class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
+  final Set<int> _selectedVerses = <int>{};
+  String _selectionChapterKey = '';
   int _lastScrolledToken = -1;
+
+  bool get _isSelectionMode => _selectedVerses.isNotEmpty;
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _syncSelectionBarVisibility() {
+    ref.read(readerSelectionActiveProvider.notifier).state =
+        _selectedVerses.isNotEmpty;
+  }
+
+  void _clearSelection() {
+    if (_selectedVerses.isEmpty) return;
+    setState(_selectedVerses.clear);
+    _syncSelectionBarVisibility();
+  }
+
+  void _startVerseSelection(Iterable<int> verses) {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).clearSnackBars();
+    setState(() {
+      _selectedVerses.addAll(verses);
+    });
+    _syncSelectionBarVisibility();
+  }
+
+  void _toggleVerseSelection(int verseNumber) {
+    setState(() {
+      if (!_selectedVerses.add(verseNumber)) {
+        _selectedVerses.remove(verseNumber);
+      }
+    });
+    _syncSelectionBarVisibility();
+  }
+
+  Future<void> _copyAnchorsAsLink(List<VerseAnchor> anchors) async {
+    if (anchors.isEmpty) return;
+    final linkText = VerseAnchor.formatAsLinkText(anchors);
+    await Clipboard.setData(ClipboardData(text: linkText));
+    _clearSelection();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Copied link: $linkText')),
+    );
+  }
+
+  Future<void> _copySelectedVersesText(
+    BibleReaderState readerState,
+    List<VerseAnchor> anchors,
+    Set<int> selectedVerses,
+  ) async {
+    if (anchors.isEmpty) return;
+    final sortedNums = selectedVerses.toList()..sort();
+    final verseMap = {for (final v in readerState.verses) v.verse: v.text};
+    final body = sortedNums.length == 1
+        ? (verseMap[sortedNums.first] ?? '')
+        : sortedNums
+            .map((vNum) => '$vNum ${verseMap[vNum] ?? ''}')
+            .join(' ');
+    final label = VerseAnchor.formatAsLinkText(anchors);
+    final tag = ref.read(readerSettingsProvider).translation.citationTag;
+    await Clipboard.setData(ClipboardData(text: '$label ($tag) — $body'));
+    _clearSelection();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Copied $label')),
+    );
+  }
+
+  Future<void> _showLinkToNoteSheet(
+    BuildContext context,
+    List<VerseAnchor> anchors,
+  ) async {
+    if (anchors.isEmpty) return;
+    final linkLabel = VerseAnchor.formatAsLinkText(anchors);
+    final appDb = ref.read(appDatabaseProvider);
+    final currentUserId = ref.read(authSessionProvider)?.userId;
+    final notesList = await appDb.getAllActiveNotes(ownerId: currentUserId);
+    if (!context.mounted) return;
+
+    final chosen = await showModalBottomSheet<NoteWithAnchors?>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) {
+        var searchQuery = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final theme = Theme.of(ctx);
+            final q = searchQuery.trim().toLowerCase();
+            final filtered = q.isEmpty
+                ? notesList
+                : notesList
+                    .where(
+                      (item) =>
+                          item.note.title.toLowerCase().contains(q) ||
+                          item.note.body.toLowerCase().contains(q) ||
+                          item.note.category.toLowerCase().contains(q),
+                    )
+                    .toList(growable: false);
+
+            return FractionallySizedBox(
+              heightFactor: 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.add_link,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Link to Note',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                linkLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (notesList.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: TextField(
+                        decoration: const InputDecoration(
+                          hintText: 'Search notes',
+                          prefixIcon: Icon(Icons.search, size: 19),
+                          isDense: true,
+                        ),
+                        onChanged: (v) => setSheetState(() => searchQuery = v),
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: filtered.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    notesList.isEmpty
+                                        ? 'No existing notes yet'
+                                        : 'No matching notes',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  FilledButton.icon(
+                                    icon: const Icon(Icons.note_add_outlined),
+                                    label: const Text('Create New Note'),
+                                    onPressed: () {
+                                      Navigator.of(sheetCtx).pop();
+                                      _clearSelection();
+                                      _openNoteEditor(initialAnchors: anchors);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 4),
+                            itemBuilder: (_, index) {
+                              final item = filtered[index];
+                              final title = item.note.title.trim().isEmpty
+                                  ? 'Untitled Draft'
+                                  : item.note.title;
+                              return Card(
+                                child: ListTile(
+                                  key: ValueKey('link_note_item_${item.note.id}'),
+                                  leading: Icon(
+                                    Icons.sticky_note_2_outlined,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  title: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    item.note.body.isEmpty
+                                        ? item.note.category
+                                        : '${item.note.category} • ${item.note.body}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: const Icon(Icons.add_link),
+                                  onTap: () => Navigator.of(sheetCtx).pop(item),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (chosen == null || !mounted) return;
+    final ownerId = ref.read(authSessionProvider)?.userId;
+    final updated = await appDb.appendAnchorsToNote(
+      noteId: chosen.note.id,
+      newAnchors: anchors,
+      ownerId: ownerId,
+    );
+    _clearSelection();
+    // Auto-upload in background if signed in & online.
+    ref.read(syncServiceProvider.notifier).scheduleSync();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(this.context);
+    final noteTitle = chosen.note.title.trim().isEmpty
+        ? 'Untitled Draft'
+        : chosen.note.title;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Linked $linkLabel to $noteTitle'),
+        action: updated != null
+            ? SnackBarAction(
+                label: 'Open',
+                onPressed: () => _openNoteEditor(existingNote: updated),
+              )
+            : null,
+      ),
+    );
   }
 
   void _scheduleScrollToHighlightedVerse(BibleReaderState readerState) {
@@ -127,14 +394,105 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
     _scheduleScrollToHighlightedVerse(readerState);
 
     final validVerseNumbers = readerState.verses.map((v) => v.verse).toSet();
+    final currentChapterKey = '${readerState.book.id}_${readerState.chapter}';
+    if (_selectionChapterKey != currentChapterKey) {
+      _selectionChapterKey = currentChapterKey;
+      if (_selectedVerses.isNotEmpty) {
+        _selectedVerses.clear();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _syncSelectionBarVisibility();
+        });
+      }
+    }
     _verseKeys.removeWhere((k, _) => !validVerseNumbers.contains(k));
     for (final v in readerState.verses) {
       _verseKeys.putIfAbsent(v.verse, () => GlobalKey());
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 12,
+    final isCompact = context.isCompactPhone;
+    final scaledFontSize = context.scaledReaderFontSize(settings.fontSize);
+    final horizPad = context.readerHorizontalPadding;
+    final inSelectionMode = _isSelectionMode;
+    final selectedAnchors = inSelectionMode
+        ? VerseAnchor.collapseVersesToAnchors(
+            book: readerState.book,
+            chapter: readerState.chapter,
+            verseNumbers: _selectedVerses,
+          )
+        : const <VerseAnchor>[];
+    final selectedLinkPreview = VerseAnchor.formatAsLinkText(selectedAnchors);
+    final allVersesSelected = inSelectionMode &&
+        validVerseNumbers.isNotEmpty &&
+        _selectedVerses.length == validVerseNumbers.length;
+
+    return PopScope(
+      canPop: !inSelectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && inSelectionMode) {
+          _clearSelection();
+        }
+      },
+      child: Scaffold(
+      appBar: inSelectionMode
+          ? AppBar(
+              key: const ValueKey('reader_selection_appbar'),
+              leading: IconButton(
+                key: const ValueKey('reader_selection_close'),
+                tooltip: 'Cancel Selection',
+                icon: const Icon(Icons.close),
+                onPressed: _clearSelection,
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_selectedVerses.length} selected',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (selectedLinkPreview.isNotEmpty)
+                    Text(
+                      selectedLinkPreview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  key: const ValueKey('reader_selection_select_all'),
+                  tooltip: allVersesSelected ? 'Deselect All' : 'Select All',
+                  icon: Icon(
+                    allVersesSelected
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
+                    color: allVersesSelected
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (allVersesSelected) {
+                        _selectedVerses.clear();
+                      } else {
+                        _selectedVerses
+                          ..clear()
+                          ..addAll(validVerseNumbers);
+                      }
+                    });
+                    _syncSelectionBarVisibility();
+                  },
+                ),
+                const SizedBox(width: 4),
+              ],
+            )
+          : AppBar(
+        titleSpacing: isCompact ? 8 : 12,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -147,8 +505,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                 ),
                 onTap: () => _openBookPicker(controller),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? 9 : 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: testamentPalette.container,
                     borderRadius: const BorderRadius.horizontal(
@@ -163,7 +523,9 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                         child: Text(
                           readerState.book.name,
                           overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                           style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: isCompact ? 13 : null,
                             fontWeight: FontWeight.w700,
                             color: testamentPalette.onContainer,
                           ),
@@ -172,7 +534,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                       const SizedBox(width: 2),
                       Icon(
                         Icons.keyboard_arrow_down,
-                        size: 18,
+                        size: isCompact ? 16 : 18,
                         color: testamentPalette.onContainer,
                       ),
                     ],
@@ -180,7 +542,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 3),
             InkWell(
               key: const ValueKey('reader_chapter_button'),
               borderRadius: const BorderRadius.horizontal(
@@ -189,8 +551,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               ),
               onTap: () => _openChapterPicker(controller, readerState),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 7 : 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: testamentPalette.container.withValues(alpha: 0.78),
                   borderRadius: const BorderRadius.horizontal(
@@ -204,17 +568,45 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                     Text(
                       'Ch. ${readerState.chapter}',
                       style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: isCompact ? 13 : null,
                         fontWeight: FontWeight.w700,
                         color: testamentPalette.onContainer,
                       ),
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: 1),
                     Icon(
                       Icons.keyboard_arrow_down,
-                      size: 18,
+                      size: isCompact ? 16 : 18,
                       color: testamentPalette.onContainer,
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              key: const ValueKey('reader_translation_toggle'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                ref
+                    .read(readerSettingsProvider.notifier)
+                    .setTranslation(settings.translation.next);
+              },
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 7 : 8,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  settings.translation.shortLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             ),
@@ -223,146 +615,235 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
         actions: [
           IconButton(
             tooltip: 'Bookmarks',
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: BoxConstraints(
+              minWidth: isCompact ? 34 : 38,
+              minHeight: 36,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             icon: Badge(
               isLabelVisible: allBookmarks.isNotEmpty,
               label: Text('${allBookmarks.length}'),
-              child: const Icon(Icons.bookmarks_outlined),
+              child: const Icon(Icons.bookmarks_outlined, size: 20),
             ),
             onPressed: () => _showBookmarksSheet(context, controller),
           ),
           IconButton(
             tooltip: 'Search Bible',
-            icon: const Icon(Icons.search),
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: BoxConstraints(
+              minWidth: isCompact ? 34 : 38,
+              minHeight: 36,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            icon: const Icon(Icons.search, size: 20),
             onPressed: () => context.go('/search'),
           ),
           IconButton(
             tooltip: 'Reader Display Settings',
-            icon: const Icon(Icons.text_fields),
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: BoxConstraints(
+              minWidth: isCompact ? 34 : 38,
+              minHeight: 36,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            icon: const Icon(Icons.text_fields, size: 20),
             onPressed: () => _showDisplaySettings(context),
           ),
+          const SizedBox(width: 4),
         ],
       ),
+      bottomNavigationBar: inSelectionMode
+          ? _VerseSelectionBottomBar(
+              onAddNote: () {
+                final anchors = List<VerseAnchor>.from(selectedAnchors);
+                _clearSelection();
+                _openNoteEditor(initialAnchors: anchors);
+              },
+              onLinkToNote: () => _showLinkToNoteSheet(context, selectedAnchors),
+              onCopyLink: () => _copyAnchorsAsLink(selectedAnchors),
+              onCopyText: () => _copySelectedVersesText(
+                readerState,
+                selectedAnchors,
+                Set<int>.from(_selectedVerses),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           if (readerState.highlightedVerseStart != null)
             Material(
               color: theme.colorScheme.secondaryContainer,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizPad,
                   vertical: 6,
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.bookmark,
-                      size: 16,
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _highlightBannerText(readerState),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSecondaryContainer,
+                child: AdaptiveContent(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.bookmark,
+                        size: 16,
+                        color: theme.colorScheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _highlightBannerText(readerState),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: controller.clearHighlight,
-                    ),
-                  ],
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: controller.clearHighlight,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           Expanded(
-            child: SingleChildScrollView(
-              key: ValueKey('${readerState.book.id}_${readerState.chapter}'),
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${readerState.book.name} ${readerState.chapter}',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: readerState.book.testament == 'NT'
-                                ? testamentPalette.accent
-                                : null,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: testamentPalette.container,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          readerState.book.testament == 'NT'
-                              ? 'New Testament'
-                              : 'Old Testament',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: testamentPalette.onContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  for (final verse in readerState.verses)
-                    _VerseTile(
-                      key: _verseKeys[verse.verse],
-                      verse: verse,
-                      fontSize: settings.fontSize,
-                      highlighted: readerState.isVerseHighlighted(verse.verse),
-                      accentColor: testamentPalette.accent,
-                      bookmark: bookmarkedVerses[verse.verse],
-                      linkedNotes: linkedNotesByVerse[verse.verse] ?? const [],
-                      onTap: () => _showVerseActions(
-                        context,
-                        readerState.book,
-                        verse,
-                        chapterVerses: readerState.verses,
-                        bookmark: bookmarkedVerses[verse.verse],
-                        linkedNotes:
-                            linkedNotesByVerse[verse.verse] ?? const [],
-                      ),
-                      onOpenNote: (note) => _openNoteEditor(existingNote: note),
+            child: Stack(
+              children: [
+                AdaptiveContent(
+                  child: SingleChildScrollView(
+                    key: ValueKey(
+                      '${settings.translation.code}_${readerState.book.id}_${readerState.chapter}',
                     ),
-                ],
-              ),
+                    controller: _scrollController,
+                    padding: EdgeInsets.fromLTRB(horizPad, 12, horizPad, 68),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${readerState.book.name} ${readerState.chapter}',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontSize: isCompact ? 20 : null,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  color: readerState.book.testament == 'NT'
+                                      ? testamentPalette.accent
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: testamentPalette.container,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                readerState.book.testament == 'NT'
+                                    ? 'New Testament'
+                                    : 'Old Testament',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: testamentPalette.onContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        for (final verse in readerState.verses)
+                          _VerseTile(
+                            key: _verseKeys[verse.verse],
+                            verse: verse,
+                            fontSize: scaledFontSize,
+                            highlighted:
+                                readerState.isVerseHighlighted(verse.verse),
+                            isSelectionMode: inSelectionMode,
+                            isSelected: _selectedVerses.contains(verse.verse),
+                            accentColor: testamentPalette.accent,
+                            bookmark: bookmarkedVerses[verse.verse],
+                            linkedNotes:
+                                linkedNotesByVerse[verse.verse] ?? const [],
+                            onTap: () {
+                              if (inSelectionMode) {
+                                _toggleVerseSelection(verse.verse);
+                                return;
+                              }
+                              _showVerseActions(
+                                context,
+                                readerState.book,
+                                verse,
+                                chapterVerses: readerState.verses,
+                                bookmark: bookmarkedVerses[verse.verse],
+                                linkedNotes:
+                                    linkedNotesByVerse[verse.verse] ?? const [],
+                              );
+                            },
+                            onLongPress: () {
+                              if (inSelectionMode) {
+                                _toggleVerseSelection(verse.verse);
+                              } else {
+                                _startVerseSelection([verse.verse]);
+                              }
+                            },
+                            onOpenNote: (note) {
+                              if (inSelectionMode) {
+                                _toggleVerseSelection(verse.verse);
+                                return;
+                              }
+                              _openNoteEditor(existingNote: note);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!inSelectionMode)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 10,
+                    child: Center(
+                      child: _ChapterFooterBar(
+                        state: readerState,
+                        onChapterTap: () =>
+                            _openChapterPicker(controller, readerState),
+                        onPrevious: () async {
+                          await controller.previousChapter();
+                          if (_scrollController.hasClients) {
+                            _scrollController.jumpTo(0);
+                          }
+                        },
+                        onNext: () async {
+                          await controller.nextChapter();
+                          if (_scrollController.hasClients) {
+                            _scrollController.jumpTo(0);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          _ChapterFooterBar(
-            state: readerState,
-            onChapterTap: () => _openChapterPicker(controller, readerState),
-            onPrevious: () async {
-              await controller.previousChapter();
-              if (_scrollController.hasClients) {
-                _scrollController.jumpTo(0);
-              }
-            },
-            onNext: () async {
-              await controller.nextChapter();
-              if (_scrollController.hasClients) {
-                _scrollController.jumpTo(0);
-              }
-            },
-          ),
         ],
+      ),
       ),
     );
   }
@@ -431,6 +912,21 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                               color: palette.accent,
                             ),
                           ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('verse_sheet_multi_select'),
+                          tooltip: 'Select multiple verses',
+                          icon: Icon(
+                            Icons.checklist_rounded,
+                            color: theme.colorScheme.primary,
+                          ),
+                          onPressed: () {
+                            final range = [
+                              for (var v = verse.verse; v <= rangeEnd; v++) v,
+                            ];
+                            Navigator.of(sheetCtx).pop();
+                            _startVerseSelection(range);
+                          },
                         ),
                         IconButton(
                           tooltip: currentBookmark != null
@@ -570,6 +1066,26 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                           },
                         ),
                         FilledButton.tonalIcon(
+                          key: const ValueKey('verse_sheet_link_note'),
+                          icon: const Icon(Icons.add_link),
+                          label: const Text('Link to Note'),
+                          onPressed: () {
+                            Navigator.of(sheetCtx).pop();
+                            if (mounted) {
+                              _showLinkToNoteSheet(context, [currentAnchor]);
+                            }
+                          },
+                        ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('verse_sheet_copy_link'),
+                          icon: const Icon(Icons.link),
+                          label: const Text('Copy Link'),
+                          onPressed: () async {
+                            Navigator.of(sheetCtx).pop();
+                            await _copyAnchorsAsLink([currentAnchor]);
+                          },
+                        ),
+                        FilledButton.tonalIcon(
                           icon: Icon(
                             currentBookmark != null
                                 ? Icons.bookmark_remove_outlined
@@ -602,7 +1118,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                             await Clipboard.setData(
                               ClipboardData(
                                 text:
-                                    '${currentAnchor.displayLabel} (KJV) — $previewText',
+                                    '${currentAnchor.displayLabel} (${ref.read(readerSettingsProvider).translation.citationTag}) — $previewText',
                               ),
                             );
                             if (sheetCtx.mounted) {
@@ -646,7 +1162,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
             builder: (ctx, ref, _) {
               final theme = Theme.of(ctx);
               final bookmarksAsync = ref.watch(allBookmarksWithNotesProvider);
-              final kjvDb = ref.read(kjvDatabaseProvider);
+              final kjvDb = ref.watch(activeBibleDatabaseProvider);
               final appDb = ref.read(appDatabaseProvider);
 
               return Column(
@@ -855,6 +1371,36 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                           ),
                     ),
                     const SizedBox(height: 12),
+                    Text(
+                      'Bible Version',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<BibleTranslation>(
+                        key: const ValueKey('display_translation_selector'),
+                        segments: const [
+                          ButtonSegment<BibleTranslation>(
+                            value: BibleTranslation.kjv,
+                            label: Text('KJV (English)'),
+                          ),
+                          ButtonSegment<BibleTranslation>(
+                            value: BibleTranslation.tagalog,
+                            label: Text('Tagalog'),
+                          ),
+                        ],
+                        selected: {settings.translation},
+                        onSelectionChanged: (selection) {
+                          if (selection.isNotEmpty) {
+                            notifier.setTranslation(selection.first);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       secondary: Icon(
@@ -899,20 +1445,26 @@ class _VerseTile extends StatelessWidget {
     required this.verse,
     required this.fontSize,
     required this.highlighted,
+    required this.isSelectionMode,
+    required this.isSelected,
     required this.accentColor,
     required this.bookmark,
     required this.linkedNotes,
     required this.onTap,
+    required this.onLongPress,
     required this.onOpenNote,
   });
 
   final BibleVerse verse;
   final double fontSize;
   final bool highlighted;
+  final bool isSelectionMode;
+  final bool isSelected;
   final Color accentColor;
   final VerseBookmark? bookmark;
   final List<NoteWithAnchors> linkedNotes;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final ValueChanged<NoteWithAnchors> onOpenNote;
 
   @override
@@ -923,106 +1475,238 @@ class _VerseTile extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 350),
+        duration: const Duration(milliseconds: 220),
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: highlighted
-              ? theme.colorScheme.tertiaryContainer.withValues(alpha: 0.72)
-              : (isBookmarked
-                  ? accentColor.withValues(alpha: 0.08)
-                  : Colors.transparent),
+          color: isSelected
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.72)
+              : (highlighted
+                  ? theme.colorScheme.tertiaryContainer.withValues(alpha: 0.72)
+                  : (isBookmarked
+                      ? accentColor.withValues(alpha: 0.08)
+                      : Colors.transparent)),
           borderRadius: BorderRadius.circular(8),
-          border: highlighted
+          border: isSelected
               ? Border.all(
-                  color: theme.colorScheme.tertiary.withValues(alpha: 0.6),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.75),
+                  width: 1.2,
                 )
-              : (isBookmarked
-                  ? Border.all(color: accentColor.withValues(alpha: 0.32))
-                  : null),
+              : (highlighted
+                  ? Border.all(
+                      color: theme.colorScheme.tertiary.withValues(alpha: 0.6),
+                    )
+                  : (isBookmarked
+                      ? Border.all(color: accentColor.withValues(alpha: 0.32))
+                      : null)),
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text.rich(
-              TextSpan(
+            if (isSelectionMode)
+              Padding(
+                padding: const EdgeInsets.only(top: 3, right: 8),
+                child: Icon(
+                  isSelected
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  size: 19,
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                ),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isBookmarked)
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Icon(
-                          Icons.bookmark,
-                          size: 14,
-                          color: accentColor,
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (isBookmarked)
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Icon(
+                                Icons.bookmark,
+                                size: 14,
+                                color: accentColor,
+                              ),
+                            ),
+                          ),
+                        TextSpan(
+                          text: '${verse.verse}  ',
+                          style: TextStyle(
+                            fontSize: (fontSize * 0.72).clamp(11.0, 18.0),
+                            fontWeight: FontWeight.w700,
+                            color: accentColor,
+                          ),
                         ),
-                      ),
-                    ),
-                  TextSpan(
-                    text: '${verse.verse}  ',
-                    style: TextStyle(
-                      fontSize: (fontSize * 0.72).clamp(11.0, 18.0),
-                      fontWeight: FontWeight.w700,
-                      color: accentColor,
-                    ),
-                  ),
-                  TextSpan(
-                    text: verse.text,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      height: 1.55,
-                      color: theme.colorScheme.onSurface,
+                        TextSpan(
+                          text: verse.text,
+                          style: TextStyle(
+                            fontSize: fontSize,
+                            height: 1.55,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  if (linkedNotes.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final note in linkedNotes)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => onOpenNote(note),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.sticky_note_2_outlined,
+                                    size: 13,
+                                    color: accentColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    note.note.title.trim().isEmpty
+                                        ? 'Untitled Draft'
+                                        : note.note.title,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: accentColor,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
-            if (linkedNotes.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final note in linkedNotes)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => onOpenNote(note),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.sticky_note_2_outlined,
-                              size: 13,
-                              color: accentColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              note.note.title.trim().isEmpty
-                                  ? 'Untitled Draft'
-                                  : note.note.title,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: accentColor,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VerseSelectionBottomBar extends StatelessWidget {
+  const _VerseSelectionBottomBar({
+    required this.onAddNote,
+    required this.onLinkToNote,
+    required this.onCopyLink,
+    required this.onCopyText,
+  });
+
+  final VoidCallback onAddNote;
+  final VoidCallback onLinkToNote;
+  final VoidCallback onCopyLink;
+  final VoidCallback onCopyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      key: const ValueKey('reader_selection_bottom_bar'),
+      color: theme.colorScheme.surfaceContainerLowest,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _VerseBarAction(
+                  key: const ValueKey('reader_multi_add_note'),
+                  icon: Icons.note_add_outlined,
+                  label: 'Add Note',
+                  onTap: onAddNote,
+                ),
+                _VerseBarAction(
+                  key: const ValueKey('reader_multi_link_note'),
+                  icon: Icons.add_link,
+                  label: 'Link Note',
+                  onTap: onLinkToNote,
+                ),
+                _VerseBarAction(
+                  key: const ValueKey('reader_multi_copy_link'),
+                  icon: Icons.link,
+                  label: 'Copy Link',
+                  onTap: onCopyLink,
+                ),
+                _VerseBarAction(
+                  key: const ValueKey('reader_multi_copy_text'),
+                  icon: Icons.copy_outlined,
+                  label: 'Copy Text',
+                  onTap: onCopyText,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VerseBarAction extends StatelessWidget {
+  const _VerseBarAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 21, color: theme.colorScheme.primary),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -1046,44 +1730,100 @@ class _ChapterFooterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final enabledColor = theme.colorScheme.onSurface;
+    final disabledColor =
+        theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35);
+
     return Material(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerLowest,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton.icon(
-              onPressed: state.hasPreviousChapter ? onPrevious : null,
-              icon: const Icon(Icons.chevron_left),
-              label: const Text('Prev'),
+      key: const ValueKey('reader_chapter_capsule'),
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.12),
+      color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.96),
+      shape: StadiumBorder(
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            key: const ValueKey('reader_prev_chapter'),
+            onTap: state.hasPreviousChapter ? onPrevious : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.chevron_left,
+                    size: 18,
+                    color: state.hasPreviousChapter
+                        ? enabledColor
+                        : disabledColor,
+                  ),
+                  Text(
+                    'Prev',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: state.hasPreviousChapter
+                          ? enabledColor
+                          : disabledColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onChapterTap,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Text(
-                  'Ch. ${state.chapter} / ${state.book.chapterCount}',
-                  style: theme.textTheme.labelLarge,
+          ),
+          Container(
+            width: 1,
+            height: 18,
+            color: theme.colorScheme.outlineVariant,
+          ),
+          InkWell(
+            key: const ValueKey('reader_footer_chapter'),
+            onTap: onChapterTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              child: Text(
+                '${state.chapter} / ${state.book.chapterCount}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.primary,
                 ),
               ),
             ),
-            TextButton.icon(
-              onPressed: state.hasNextChapter ? onNext : null,
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.chevron_right),
-              label: const Text('Next'),
+          ),
+          Container(
+            width: 1,
+            height: 18,
+            color: theme.colorScheme.outlineVariant,
+          ),
+          InkWell(
+            key: const ValueKey('reader_next_chapter'),
+            onTap: state.hasNextChapter ? onNext : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Next',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color:
+                          state.hasNextChapter ? enabledColor : disabledColor,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: state.hasNextChapter ? enabledColor : disabledColor,
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 4.0.0+4
+version: 5.0.0+5
 
 environment:
   sdk: ^3.14.0
@@ -62,13 +62,13 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#E8F1FD"
+  adaptive_icon_background: "#1E6CE0"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   min_sdk_android: 21
   web:
     generate: true
     image_path: "assets/icon/app_icon.png"
-    background_color: "#E8F1FD"
+    background_color: "#1E6CE0"
     theme_color: "#1E6CE0"
 
 # For information on the generic Dart part of this file, see the
@@ -84,6 +84,7 @@ flutter:
 
   assets:
     - assets/db/kjv.db
+    - assets/db/tagalog.db
 
   # To add assets to your application, add an assets section, like this:
   # assets:

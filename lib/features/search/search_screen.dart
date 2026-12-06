@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/reader_settings_provider.dart';
+import '../../core/theme/responsive.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../bible_reader/bible_reader_controller.dart';
 import 'bible_search_controller.dart';
@@ -70,6 +72,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final hasQuery = searchState.query.trim().isNotEmpty;
     final otPalette = TestamentPalette.of(context, isNewTestament: false);
     final ntPalette = TestamentPalette.of(context, isNewTestament: true);
+    final settings = ref.watch(readerSettingsProvider);
     final selectedBook = searchState.selectedBook;
     final selectedBookPalette = selectedBook != null
         ? TestamentPalette.forTestamentCode(context, selectedBook.testament)
@@ -78,11 +81,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Search'),
-      ),
-      body: Column(
-        children: [
+        actions: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.only(right: 12),
+            child: ActionChip(
+              key: const ValueKey('search_translation_toggle'),
+              visualDensity: VisualDensity.compact,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              side: BorderSide.none,
+              label: Text(
+                settings.translation.shortLabel,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              tooltip: 'Switch Bible version (${settings.translation.displayName})',
+              onPressed: () {
+                ref
+                    .read(readerSettingsProvider.notifier)
+                    .setTranslation(settings.translation.next);
+              },
+            ),
+          ),
+        ],
+      ),
+      body: AdaptiveContent(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.pagePadding,
+                4,
+                context.pagePadding,
+                8,
+              ),
             child: TextField(
               controller: _textController,
               textInputAction: TextInputAction.search,
@@ -298,6 +331,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -369,24 +403,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 5,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-      ),
-      itemCount: book.chapterCount,
-      itemBuilder: (context, index) {
-        final ch = index + 1;
-        return OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.zero,
-            foregroundColor: palette.accent,
-            side: BorderSide(color: palette.accent.withValues(alpha: 0.45)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = ResponsiveLayout.gridColumnsForWidth(
+          constraints.maxWidth - 32,
+          minTileWidth: 58,
+        );
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
           ),
-          onPressed: () => controller.setChapterFilter(ch),
-          child: Text('$ch'),
+          itemCount: book.chapterCount,
+          itemBuilder: (context, index) {
+            final ch = index + 1;
+            return OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                foregroundColor: palette.accent,
+                side: BorderSide(color: palette.accent.withValues(alpha: 0.45)),
+              ),
+              onPressed: () => controller.setChapterFilter(ch),
+              child: Text('$ch'),
+            );
+          },
         );
       },
     );

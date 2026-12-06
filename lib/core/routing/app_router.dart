@@ -8,6 +8,7 @@ import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_verification_screen.dart';
 import '../../features/auth/register_screen.dart';
+import '../../features/bible_reader/bible_reader_controller.dart';
 import '../../features/bible_reader/bible_reader_screen.dart';
 import '../../features/chat/chat_room_screen.dart';
 import '../../features/chat/create_group_chat_screen.dart';
@@ -21,6 +22,7 @@ import '../../features/share_codes/share_notes_screen.dart';
 import '../../features/share_codes/social_hub_screen.dart';
 import '../connectivity/connectivity_banner.dart';
 import '../connectivity/connectivity_provider.dart';
+import '../theme/responsive.dart';
 import 'auth_gate.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -184,8 +186,12 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hideBottomNav = navigationShell.currentIndex == 2 &&
-        ref.watch(notesSelectionActiveProvider);
+    final hideBottomNav =
+        (navigationShell.currentIndex == 0 &&
+            ref.watch(readerSelectionActiveProvider)) ||
+        (navigationShell.currentIndex == 2 &&
+            ref.watch(notesSelectionActiveProvider));
+    final isCompact = context.isCompactPhone;
 
     return Scaffold(
       body: Column(
@@ -200,6 +206,7 @@ class AppShell extends ConsumerWidget {
       bottomNavigationBar: hideBottomNav
           ? null
           : NavigationBar(
+        height: isCompact ? 62 : 68,
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) => _onSelectBranch(context, ref, index),
         destinations: const [

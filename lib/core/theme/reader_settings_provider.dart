@@ -1,30 +1,36 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../database/bible_translation.dart';
+
 class ReaderSettings {
   const ReaderSettings({
     this.fontSize = 18.0,
     this.isDarkMode = false,
     this.lastBookId = 1,
     this.lastChapter = 1,
+    this.translation = BibleTranslation.kjv,
   });
 
   final double fontSize;
   final bool isDarkMode;
   final int lastBookId;
   final int lastChapter;
+  final BibleTranslation translation;
 
   ReaderSettings copyWith({
     double? fontSize,
     bool? isDarkMode,
     int? lastBookId,
     int? lastChapter,
+    BibleTranslation? translation,
   }) {
     return ReaderSettings(
       fontSize: fontSize ?? this.fontSize,
       isDarkMode: isDarkMode ?? this.isDarkMode,
       lastBookId: lastBookId ?? this.lastBookId,
       lastChapter: lastChapter ?? this.lastChapter,
+      translation: translation ?? this.translation,
     );
   }
 }
@@ -41,6 +47,9 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
             isDarkMode: _prefs.getBool(_kDarkModeKey) ?? false,
             lastBookId: _prefs.getInt(_kLastBookIdKey) ?? 1,
             lastChapter: _prefs.getInt(_kLastChapterKey) ?? 1,
+            translation: BibleTranslation.fromCode(
+              _prefs.getString(_kTranslationKey),
+            ),
           ),
         );
 
@@ -50,6 +59,7 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
   static const _kDarkModeKey = 'reader_dark_mode';
   static const _kLastBookIdKey = 'reader_last_book_id';
   static const _kLastChapterKey = 'reader_last_chapter';
+  static const _kTranslationKey = 'reader_translation';
 
   Future<void> setFontSize(double size) async {
     final clamped = size.clamp(14.0, 28.0);
@@ -60,6 +70,12 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
   Future<void> setDarkMode(bool dark) async {
     state = state.copyWith(isDarkMode: dark);
     await _prefs.setBool(_kDarkModeKey, dark);
+  }
+
+  Future<void> setTranslation(BibleTranslation translation) async {
+    if (state.translation == translation) return;
+    state = state.copyWith(translation: translation);
+    await _prefs.setString(_kTranslationKey, translation.code);
   }
 
   Future<void> saveLastPassage(int bookId, int chapter) async {

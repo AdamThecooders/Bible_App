@@ -1,9 +1,9 @@
 {
-    "name": "The EBible",
-    "short_name": "The EBible",
+    "name": "EBible",
+    "short_name": "EBible",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#E8F1FD",
+    "background_color": "#1E6CE0",
     "theme_color": "#1E6CE0",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

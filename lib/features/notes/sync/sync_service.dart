@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +45,8 @@ final notesRemoteRepositoryProvider = Provider<NotesRemoteRepository>((ref) {
 });
 
 /// Drains `PendingSyncQueue` and pulls remote note updates when online and logged in.
+/// Automatically migrates any local guest notes (`ownerId == null`) into the
+/// signed-in account before pushing so nothing written offline or signed out is left behind.
 class SyncService extends StateNotifier<SyncStatusState> {
   SyncService({
     required this._appDb,
@@ -58,81 +62,127 @@ class SyncService extends StateNotifier<SyncStatusState> {
   final bool Function() _isOnline;
   final AuthSession? Function() _currentSession;
 
+  Timer? _debounceTimer;
+  bool _syncAgainRequested = false;
+
   static String _lastSyncKey(String userId) => 'last_sync_at_$userId';
 
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Schedules a background cloud sync if online and signed in.
+  /// Safe no-op when offline or in Guest mode (zero network calls).
+  void scheduleSync({Duration delay = const Duration(milliseconds: 600)}) {
+    if (!_isOnline() || _currentSession() == null) return;
+    _debounceTimer?.cancel();
+    if (delay == Duration.zero) {
+      Future.microtask(syncNow);
+    } else {
+      _debounceTimer = Timer(delay, () {
+        if (!mounted) return;
+        syncNow();
+      });
+    }
+  }
+
   Future<bool> syncNow() async {
+    _debounceTimer?.cancel();
     final session = _currentSession();
     if (!_isOnline() || session == null) return false;
-    if (state.isSyncing) return false;
+    if (state.isSyncing) {
+      _syncAgainRequested = true;
+      return false;
+    }
 
     state = state.copyWith(isSyncing: true, clearError: true);
     try {
-      // 1. Push local pending mutations (including soft-deletes).
-      final queue = await _appDb.getPendingQueue();
-      if (queue.isNotEmpty) {
-        final ids = queue.map((q) => q.entityId).toSet().toList();
-        final rows = await _appDb.getNotesWithAnchorsByIds(ids);
-        final ownedRows = rows
-            .where((item) => item.note.ownerId == session.userId)
-            .toList(growable: false);
+      DateTime nowUtc = DateTime.now().toUtc();
+      do {
+        _syncAgainRequested = false;
+        final activeSession = _currentSession();
+        if (!_isOnline() || activeSession == null) break;
+        final uid = activeSession.userId;
 
-        if (ownedRows.isNotEmpty) {
-          final payloads = ownedRows
-              .map(
-                (item) => RemoteNotePayload(
-                  id: item.note.id,
-                  ownerId: session.userId,
-                  title: item.note.title,
-                  body: item.note.body,
-                  category: item.note.category,
-                  isPinned: item.note.isPinned,
-                  anchors: item.anchors,
-                  updatedAt: item.note.updatedAt.toUtc(),
-                  isDeleted: item.note.isDeleted,
-                ),
-              )
+        // 0. Claim any local guest notes (`ownerId == null`) and ensure all
+        //    unsynced local notes for this user are queued for upload.
+        await _appDb.migrateGuestNotesToUser(uid);
+        await _appDb.enqueueUnsyncedNotesForUser(uid);
+
+        // 1. Push local pending mutations (including soft-deletes).
+        final queue = await _appDb.getPendingQueue();
+        if (queue.isNotEmpty) {
+          final ids = queue.map((q) => q.entityId).toSet().toList();
+          final rows = await _appDb.getNotesWithAnchorsByIds(ids);
+          final ownedRows = rows
+              .where((item) => item.note.ownerId == uid)
               .toList(growable: false);
-          await _remote.upsertNotes(payloads);
-          await _appDb.markNotesSynced(
-            ownedRows.map((e) => e.note.id).toList(growable: false),
+
+          if (ownedRows.isNotEmpty) {
+            final payloads = ownedRows
+                .map(
+                  (item) => RemoteNotePayload(
+                    id: item.note.id,
+                    ownerId: uid,
+                    title: item.note.title,
+                    body: item.note.body,
+                    category: item.note.category,
+                    isPinned: item.note.isPinned,
+                    anchors: item.anchors,
+                    updatedAt: item.note.updatedAt.toUtc(),
+                    isDeleted: item.note.isDeleted,
+                  ),
+                )
+                .toList(growable: false);
+            await _remote.upsertNotes(payloads);
+            await _appDb.markNotesSynced(
+              ownedRows.map((e) => e.note.id).toList(growable: false),
+            );
+          }
+        }
+
+        // 2. Pull remote updates since last sync using Last-Write-Wins on UTC updatedAt.
+        final rawLast = _prefs.getString(_lastSyncKey(uid));
+        final sinceUtc =
+            rawLast != null ? DateTime.tryParse(rawLast)?.toUtc() : null;
+        final remoteChanges = await _remote.fetchChangesSince(
+          ownerId: uid,
+          sinceUtc: sinceUtc,
+        );
+        for (final remote in remoteChanges) {
+          await _appDb.upsertNoteFromRemote(
+            id: remote.id,
+            ownerId: remote.ownerId,
+            title: remote.title,
+            body: remote.body,
+            category: remote.category,
+            isPinned: remote.isPinned,
+            updatedAt: remote.updatedAt,
+            isDeleted: remote.isDeleted,
+            anchors: remote.anchors,
           );
         }
-      }
 
-      // 2. Pull remote updates since last sync using Last-Write-Wins on UTC updatedAt.
-      final rawLast = _prefs.getString(_lastSyncKey(session.userId));
-      final sinceUtc =
-          rawLast != null ? DateTime.tryParse(rawLast)?.toUtc() : null;
-      final remoteChanges = await _remote.fetchChangesSince(
-        ownerId: session.userId,
-        sinceUtc: sinceUtc,
-      );
-      for (final remote in remoteChanges) {
-        await _appDb.upsertNoteFromRemote(
-          id: remote.id,
-          ownerId: remote.ownerId,
-          title: remote.title,
-          body: remote.body,
-          category: remote.category,
-          isPinned: remote.isPinned,
-          updatedAt: remote.updatedAt,
-          isDeleted: remote.isDeleted,
-          anchors: remote.anchors,
+        nowUtc = DateTime.now().toUtc();
+        await _prefs.setString(
+          _lastSyncKey(uid),
+          nowUtc.toIso8601String(),
         );
-      }
+      } while (_syncAgainRequested && _isOnline() && _currentSession() != null);
 
-      final nowUtc = DateTime.now().toUtc();
-      await _prefs.setString(
-        _lastSyncKey(session.userId),
-        nowUtc.toIso8601String(),
-      );
-      state = state.copyWith(isSyncing: false, lastSyncedAt: nowUtc);
+      if (mounted) {
+        state = state.copyWith(isSyncing: false, lastSyncedAt: nowUtc);
+      }
       return true;
     } catch (e) {
-      state = state.copyWith(
-        isSyncing: false,
-        lastError: e.toString(),
-      );
+      if (mounted) {
+        state = state.copyWith(
+          isSyncing: false,
+          lastError: e.toString(),
+        );
+      }
       return false;
     }
   }
