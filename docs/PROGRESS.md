@@ -14,10 +14,10 @@
   6. **Automatic note account storage & upload:** Fixed `NoteEditorScreen` to stamp `ownerId` from `authSessionProvider`, added `SyncService.scheduleSync()` + `AppDatabase.enqueueUnsyncedNotesForUser()`, auto-migration on every `syncNow()`, startup background sync in `KjvBibleApp`, account-scoped note queries, and a sync status button in `NotesScreen`.
   7. **Multi-select Bible verses:** Added long-press multi-select in `BibleReaderScreen` (`_VerseSelectionBottomBar` + single-verse sheet upgrades) with **Add Note**, **Link to Note** (`AppDatabase.appendAnchorsToNote` + searchable note picker), **Copy Link** (copies strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`), and **Copy Text**.
   8. **Offline Tagalog Bible version:** Built `assets/db/tagalog.db` (66 books, 31,102 verses, Unicode FTS5, public-domain *Ang Dating Biblia 1905*) via `scripts/build_tagalog_db.py`, added `BibleTranslation` + `activeBibleDatabaseProvider`, and wired `KJV`/`TAG` switching across Reader, Search, Picker, Notes, and Chat.
-- **Uncommitted changes:** All changes from this session (`pubspec.yaml` bumped to `5.0.0+5`, icon assets + generated Android/iOS/web icons, app name files, `assets/db/tagalog.db`, `scripts/build_tagalog_db.py`, `lib/core/` + `lib/features/` updates, `test/v5_suggestions_features_test.dart`, `docs/PROGRESS.md`, `docs/SYSTEM_GUIDE.md`). Not committed yet.
-- **Waiting on the user:** On-device testing feedback on `Ebible v5.apk`, and confirmation if they want the v5 changes committed & pushed to GitHub.
+- **Uncommitted changes:** `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` (recording the `Ebible v5.apk` Google Drive upload ID and session handoff; all v5 code, assets, icon, and `5.0.0+5` version bump were already committed in `c888552 Ebible V5`).
+- **Waiting on the user:** On-device testing feedback on `Ebible v5.apk` (and committing the doc updates in `docs/PROGRESS.md` & `docs/SYSTEM_GUIDE.md` when ready).
 - **User preferences from this chat:** Prefers autonomous execution without asking permission on every step ("Always allow to all chat no need to ask me permissions on anything"). Keep updates concise and update both `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` via the handoff skill.
-- **First action for the next chat:** Ask for feedback from on-device testing of `Ebible v5.apk` (and commit/push v5 if not yet done).
+- **First action for the next chat:** Ask for feedback from on-device testing of `Ebible v5.apk` (Drive ID `1tJC9UPXJ3ztBlJv75T_E8QtODA5RGc3K`) and address any fixes or next enhancements.
 
 ## Status
 
