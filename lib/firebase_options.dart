@@ -2,7 +2,8 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-/// Firebase project configuration generated from `android/app/google-services.json`.
+/// Firebase project configuration generated from `android/app/google-services.json`
+/// and `ios/Runner/GoogleService-Info.plist`.
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -14,6 +15,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
+        return ios;
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
       case TargetPlatform.linux:
@@ -33,5 +35,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1001729803691',
     projectId: 'kjv-bible-app-vitech',
     storageBucket: 'kjv-bible-app-vitech.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyDGj5WIfUzNy1XZjd8h9O4gwCfkhmb0MNY',
+    appId: '1:1001729803691:ios:ef0493551a2f991fc3beee',
+    messagingSenderId: '1001729803691',
+    projectId: 'kjv-bible-app-vitech',
+    storageBucket: 'kjv-bible-app-vitech.firebasestorage.app',
+    iosBundleId: 'com.example.bibleApp',
   );
 }
