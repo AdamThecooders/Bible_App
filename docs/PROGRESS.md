@@ -7,11 +7,12 @@
 ## Session Handoff (2026-12-29)
 - **Was working on:**
   1. Set up iOS Firebase configuration (`EBible iOS`, `1:1001729803691:ios:ef0493551a2f991fc3beee`, `ios/Runner/GoogleService-Info.plist`, `DefaultFirebaseOptions.ios` in `lib/firebase_options.dart`) and added `.github/workflows/build_ios.yml` (`macos-latest`, builds `EBible-unsigned.ipa` artifact via `--no-codesign`).
-  2. Audited and hardened responsive UI across `320×568 @ 1.35x text`, `667×375` landscape, `390×844` phone, and `1024×1366` tablet: fixed `AdaptiveContent` (`heightFactor: 1.0`), wrapped Reader chapter header (`Book Chapter` + Testament badge) and NoteEditor `Category | Time` row, compacted Reader/Editor AppBar buttons for 320dp, scaled `_ChapterFooterBar` with `FittedBox`, wrapped Auth/Share/Import/Friend/Chat screens in `AdaptiveContent`, and expanded `test/v5_suggestions_features_test.dart` (`flutter analyze` 0 issues, **44/44** tests passing).
-- **Uncommitted changes:** None (committed & pushed to `origin/main`).
-- **Waiting on the user:** Re-running **Build iOS Unsigned IPA** in GitHub Actions to pick up the responsive UI fixes, downloading `EBible-unsigned.ipa`, uploading to Google Drive, and testing on iOS/Android.
+  2. Audited and hardened responsive UI across `320×568 @ 1.35x text`, `667×375` landscape, `390×844` phone, and `1024×1366` tablet (`flutter analyze` 0 issues, **44/44** tests passing).
+  3. Bumped version to **v6.0.0 (`6.0.0+6`)**, built `Ebible v6.apk` (68.8 MB), uploaded it to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`, file ID `1HxS2H3zavT1FIDM8Fs6KSKS_fSPOWReT`), and tagged `v6.0.0` to trigger the GitHub Actions iOS `.ipa` build.
+- **Uncommitted changes:** None (committed & pushed to `origin/main` + tag `v6.0.0`).
+- **Waiting on the user:** Downloading the `EBible-unsigned-ipa` artifact from GitHub Actions (`v6.0.0` tag run) if distributing to iOS sideloaders, and on-device testing feedback on `Ebible v6.apk`.
 - **User preferences from this chat:** Prefers autonomous execution without asking permission on every step ("Always allow to all chat no need to ask me permissions on anything"). Keep updates concise and update both `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` via the handoff skill.
-- **First action for the next chat:** Check if the GitHub Actions iOS `.ipa` build succeeded and address any iOS/Android testing feedback.
+- **First action for the next chat:** Check iOS `.ipa` build / upload status and address any v6 testing feedback.
 
 ## Status
 
@@ -84,6 +85,7 @@
     - **v3.0.0 (`3.0.0+3`):** `KJV-Bible-App-v3.apk` (65.0 MB, ID `1NJ9ZMkMKKSaQODGZMdTIgR-8YzGiUvIS`, private by default)
     - **v4.0.0 (`4.0.0+4`):** `The-EBible-v4.apk` (65.0 MB, ID `1vU4czU6KJaXyYv5Y-FGUsVzD0EBlOEWg`, private by default).
     - **v5.0.0 (`5.0.0+5`):** `Ebible v5.apk` (68.8 MB, ID `1tJC9UPXJ3ztBlJv75T_E8QtODA5RGc3K`, private by default — full-bleed `EBible` icon/name, offline Tagalog *Ang Dating Biblia 1905*, concise Prev/Next pill, responsive mobile UI, plain-text verse suggestions without `@`, verse multi-select Add/Link/Copy Link, and automatic note account sync).
+    - **v6.0.0 (`6.0.0+6`):** `Ebible v6.apk` (68.8 MB, ID `1HxS2H3zavT1FIDM8Fs6KSKS_fSPOWReT`, private by default — iOS Firebase config + unsigned IPA GitHub Actions build + multi-viewport responsive UI fixes verified across `320×568 @ 1.35x`, `667×375`, `390×844`, and `1024×1366`).
 
 ## Known Issues / Notes
 - Android `applicationId` is still `com.example.bible_app`; set a real one (and re-register Android app in Firebase) before store release.
@@ -93,7 +95,7 @@
 - `NoteEditorScreen` and `ChatRoomScreen` verse-link jumps use `popUntil(isFirst)` then `context.go('/bible')`.
 
 ## Next Steps
-1. **On-Device / Emulator Validation of `Ebible v5.apk` (`5.0.0+5`, Drive ID `1tJC9UPXJ3ztBlJv75T_E8QtODA5RGc3K`):**
+1. **On-Device / Emulator Validation of `Ebible v6.apk` (`6.0.0+6`, Drive ID `1HxS2H3zavT1FIDM8Fs6KSKS_fSPOWReT`):**
    - Install `Ebible v5.apk` from Google Drive (or `build/app/outputs/flutter-apk/Ebible v5.apk`) and verify:
      1. **Icon & Name:** Launcher shows **EBible** with full-bleed blue cover + spine + amber cross (zero white border).
      2. **Tagalog Version:** Toggle `KJV` ↔ `TAG` in Reader & Search (including in Airplane Mode), verify Tagalog *Ang Dating Biblia 1905* verses & FTS5 search.
@@ -104,4 +106,4 @@
 2. **Optional / Future Improvements:**
    - Re-enable email verification or add Firebase Phone/Email OTP if moving beyond Spark free-tier testing.
    - Replace `com.example.bible_app` with a production Android `applicationId` and re-register in Firebase before Play Store release.
-   - If iOS distribution is needed later: register iOS app in Firebase (`firebase_options.dart` + `GoogleService-Info.plist`) and build via macOS/Codemagic/GitHub Actions + Apple Developer TestFlight.
+   - If App Store / TestFlight distribution is needed later: add an Apple Developer signing certificate & provisioning profile (`Ad-Hoc` or `App Store`) to the GitHub Actions iOS workflow.
