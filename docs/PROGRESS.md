@@ -1,23 +1,19 @@
 # Project Progress & Handoff
 
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-29
 **Resume with:** "Use the handoff skill and continue development."
 **System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
 
-## Session Handoff (2026-12-07)
-- **Was working on:** Implemented all 8 items from the user's `Suggestions` list, bumped version to **v5.0.0 (`5.0.0+5`)**, built `Ebible v5.apk` (68.8 MB), and uploaded it to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`, file ID `1tJC9UPXJ3ztBlJv75T_E8QtODA5RGc3K`).
-  1. **Full-bleed app icon (zero whitespace):** Regenerated `assets/icon/app_icon.png` and `assets/icon/app_icon_foreground.png` using only the Bible cover logo (`#124696` spine + `#1E6CE0` cover + `#D8B27A` amber cross), updated `adaptive_icon_background` to `#1E6CE0`, ran `dart run flutter_launcher_icons`, and removed the `16%` `<inset>` in `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`.
-  2. **App display name → `EBible`:** Renamed across Android (`AndroidManifest.xml`), iOS (`Info.plist`), Flutter (`main.dart`), and Web (`web/index.html`, `web/manifest.json`).
-  3. **Concise Prev/Next UI:** Replaced full-width footer bar in `BibleReaderScreen` with a compact floating capsule pill (`< Prev | X / Y | Next >`) that minimizes unused space.
-  4. **Responsive mobile UI:** Added `lib/core/theme/responsive.dart` (`ResponsiveLayout`, `AdaptiveContent`), clamped `MediaQuery.textScaler` (`0.85..1.35`), dynamic `LayoutBuilder` grids in Search/Picker, compact AppBar buttons, and AA-contrast `lightInkMuted` (`#5F6672`); verified zero overflows at `320×568` and `800×1280`.
-  5. **Plain-text verse suggestions without `@` (max 3):** Added `VerseMentionParser.detectActiveMentionOrPlainText` with English + Tagalog aliases and a dismiss `×` button in `NoteEditorScreen`.
-  6. **Automatic note account storage & upload:** Fixed `NoteEditorScreen` to stamp `ownerId` from `authSessionProvider`, added `SyncService.scheduleSync()` + `AppDatabase.enqueueUnsyncedNotesForUser()`, auto-migration on every `syncNow()`, startup background sync in `KjvBibleApp`, account-scoped note queries, and a sync status button in `NotesScreen`.
-  7. **Multi-select Bible verses:** Added long-press multi-select in `BibleReaderScreen` (`_VerseSelectionBottomBar` + single-verse sheet upgrades) with **Add Note**, **Link to Note** (`AppDatabase.appendAnchorsToNote` + searchable note picker), **Copy Link** (copies strictly e.g. `Proverbs 3:1` or `Proverbs 3:1-4`), and **Copy Text**.
-  8. **Offline Tagalog Bible version:** Built `assets/db/tagalog.db` (66 books, 31,102 verses, Unicode FTS5, public-domain *Ang Dating Biblia 1905*) via `scripts/build_tagalog_db.py`, added `BibleTranslation` + `activeBibleDatabaseProvider`, and wired `KJV`/`TAG` switching across Reader, Search, Picker, Notes, and Chat.
-- **Uncommitted changes:** `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` (recording the `Ebible v5.apk` Google Drive upload ID and session handoff; all v5 code, assets, icon, and `5.0.0+5` version bump were already committed in `c888552 Ebible V5`).
-- **Waiting on the user:** On-device testing feedback on `Ebible v5.apk` (and committing the doc updates in `docs/PROGRESS.md` & `docs/SYSTEM_GUIDE.md` when ready).
+## Session Handoff (2026-12-29)
+- **Was working on:** Set up iOS Firebase configuration and cloud `.ipa` build workflow so the user can distribute an unsigned iOS `.ipa` via Google Drive (sideloadable via Sideloadly / AltStore) without an App Store release:
+  - Registered iOS app `EBible iOS` (`1:1001729803691:ios:ef0493551a2f991fc3beee`, bundle ID `com.example.bibleApp`) in Firebase project `kjv-bible-app-vitech`.
+  - Downloaded `ios/Runner/GoogleService-Info.plist` and added `DefaultFirebaseOptions.ios` to `lib/firebase_options.dart` (Android config unchanged).
+  - Created `.github/workflows/build_ios.yml` (`macos-latest`, `workflow_dispatch` + `v*` tags) to run `flutter analyze`, `flutter test`, `flutter build ios --release --no-codesign`, and package `EBible-unsigned.ipa` as an Actions artifact.
+  - Verified `flutter analyze` (0 issues) and `flutter test` (**44/44** passed).
+- **Uncommitted changes:** None (committed & pushed to `origin/main`).
+- **Waiting on the user:** Triggering the **Build iOS Unsigned IPA** workflow in GitHub Actions, downloading `EBible-unsigned.ipa`, uploading it to Google Drive, and testing on iOS/Android.
 - **User preferences from this chat:** Prefers autonomous execution without asking permission on every step ("Always allow to all chat no need to ask me permissions on anything"). Keep updates concise and update both `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` via the handoff skill.
-- **First action for the next chat:** Ask for feedback from on-device testing of `Ebible v5.apk` (Drive ID `1tJC9UPXJ3ztBlJv75T_E8QtODA5RGc3K`) and address any fixes or next enhancements.
+- **First action for the next chat:** Check if the GitHub Actions iOS build succeeded and address any iOS/Android testing feedback.
 
 ## Status
 
