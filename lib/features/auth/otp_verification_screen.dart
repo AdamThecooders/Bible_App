@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import 'auth_models.dart';
 import 'auth_providers.dart';
 
@@ -210,9 +211,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(appBarTitle)),
       body: SafeArea(
-        child: usesLinks
-            ? _buildLinkVerificationBody(theme)
-            : _buildOtpBody(theme, isMock: isMock, channelLabel: channelLabel),
+        child: AdaptiveContent(
+          maxWidth: 520,
+          child: usesLinks
+              ? _buildLinkVerificationBody(theme)
+              : _buildOtpBody(theme, isMock: isMock, channelLabel: channelLabel),
+        ),
       ),
     );
   }

@@ -5,15 +5,13 @@
 **System Architecture & Code Guide:** [docs/SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) (update whenever a new feature is added)
 
 ## Session Handoff (2026-12-29)
-- **Was working on:** Set up iOS Firebase configuration and cloud `.ipa` build workflow so the user can distribute an unsigned iOS `.ipa` via Google Drive (sideloadable via Sideloadly / AltStore) without an App Store release:
-  - Registered iOS app `EBible iOS` (`1:1001729803691:ios:ef0493551a2f991fc3beee`, bundle ID `com.example.bibleApp`) in Firebase project `kjv-bible-app-vitech`.
-  - Downloaded `ios/Runner/GoogleService-Info.plist` and added `DefaultFirebaseOptions.ios` to `lib/firebase_options.dart` (Android config unchanged).
-  - Created `.github/workflows/build_ios.yml` (`macos-latest`, `workflow_dispatch` + `v*` tags) to run `flutter analyze`, `flutter test`, `flutter build ios --release --no-codesign`, and package `EBible-unsigned.ipa` as an Actions artifact.
-  - Verified `flutter analyze` (0 issues) and `flutter test` (**44/44** passed).
+- **Was working on:**
+  1. Set up iOS Firebase configuration (`EBible iOS`, `1:1001729803691:ios:ef0493551a2f991fc3beee`, `ios/Runner/GoogleService-Info.plist`, `DefaultFirebaseOptions.ios` in `lib/firebase_options.dart`) and added `.github/workflows/build_ios.yml` (`macos-latest`, builds `EBible-unsigned.ipa` artifact via `--no-codesign`).
+  2. Audited and hardened responsive UI across `320×568 @ 1.35x text`, `667×375` landscape, `390×844` phone, and `1024×1366` tablet: fixed `AdaptiveContent` (`heightFactor: 1.0`), wrapped Reader chapter header (`Book Chapter` + Testament badge) and NoteEditor `Category | Time` row, compacted Reader/Editor AppBar buttons for 320dp, scaled `_ChapterFooterBar` with `FittedBox`, wrapped Auth/Share/Import/Friend/Chat screens in `AdaptiveContent`, and expanded `test/v5_suggestions_features_test.dart` (`flutter analyze` 0 issues, **44/44** tests passing).
 - **Uncommitted changes:** None (committed & pushed to `origin/main`).
-- **Waiting on the user:** Triggering the **Build iOS Unsigned IPA** workflow in GitHub Actions, downloading `EBible-unsigned.ipa`, uploading it to Google Drive, and testing on iOS/Android.
+- **Waiting on the user:** Re-running **Build iOS Unsigned IPA** in GitHub Actions to pick up the responsive UI fixes, downloading `EBible-unsigned.ipa`, uploading to Google Drive, and testing on iOS/Android.
 - **User preferences from this chat:** Prefers autonomous execution without asking permission on every step ("Always allow to all chat no need to ask me permissions on anything"). Keep updates concise and update both `docs/PROGRESS.md` and `docs/SYSTEM_GUIDE.md` via the handoff skill.
-- **First action for the next chat:** Check if the GitHub Actions iOS build succeeded and address any iOS/Android testing feedback.
+- **First action for the next chat:** Check if the GitHub Actions iOS `.ipa` build succeeded and address any iOS/Android testing feedback.
 
 ## Status
 

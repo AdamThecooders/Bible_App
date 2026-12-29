@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import 'auth_models.dart';
 import 'auth_providers.dart';
 import 'otp_verification_screen.dart';
@@ -93,9 +94,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        child: AdaptiveContent(
+          maxWidth: 520,
+          child: ListView(
+            padding: EdgeInsets.all(context.pagePadding),
+            children: [
             if (repo.isMockMode)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -203,6 +206,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               },
             ),
           ],
+        ),
         ),
       ),
     );

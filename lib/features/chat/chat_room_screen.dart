@@ -6,6 +6,7 @@ import '../../core/connectivity/connectivity_provider.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/kjv_database.dart';
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import '../../core/verse_link/verse_anchor.dart';
 import '../auth/auth_providers.dart';
 import '../bible_reader/bible_reader_controller.dart';
@@ -640,7 +641,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               ),
             ),
           Expanded(
-            child: messagesAsync.when(
+            child: AdaptiveContent(
+              child: messagesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(
                 child: Padding(
@@ -684,6 +686,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                 );
               },
             ),
+            ),
           ),
           SafeArea(
             top: false,
@@ -694,49 +697,52 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   top: BorderSide(color: theme.colorScheme.outlineVariant),
                 ),
               ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Share Verse or Note Code',
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: (!isOnline || _sending) ? null : _showAttachMenu,
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      enabled: isOnline && !_sending,
-                      minLines: 1,
-                      maxLines: 4,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        hintText: 'Write a message...',
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                      ),
-                      onSubmitted: (_) {
-                        if (isOnline && !_sending) _sendText();
-                      },
+              child: AdaptiveContent(
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Share Verse or Note Code',
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed:
+                          (!isOnline || _sending) ? null : _showAttachMenu,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
-                    tooltip: 'Send',
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send),
-                    onPressed: (!isOnline || _sending) ? null : _sendText,
-                  ),
-                ],
+                    Expanded(
+                      child: TextField(
+                        controller: _messageController,
+                        enabled: isOnline && !_sending,
+                        minLines: 1,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: 'Write a message...',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                        onSubmitted: (_) {
+                          if (isOnline && !_sending) _sendText();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filled(
+                      tooltip: 'Send',
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send),
+                      onPressed: (!isOnline || _sending) ? null : _sendText,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -788,7 +794,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
+          maxWidth: (MediaQuery.sizeOf(context).width * 0.8).clamp(0.0, 520.0),
         ),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),

@@ -492,7 +492,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               ],
             )
           : AppBar(
-        titleSpacing: isCompact ? 8 : 12,
+        titleSpacing: isCompact ? 6 : 12,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -506,7 +506,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                 onTap: () => _openBookPicker(controller),
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isCompact ? 9 : 12,
+                    horizontal: isCompact ? 7 : 12,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
@@ -534,7 +534,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                       const SizedBox(width: 2),
                       Icon(
                         Icons.keyboard_arrow_down,
-                        size: isCompact ? 16 : 18,
+                        size: isCompact ? 15 : 18,
                         color: testamentPalette.onContainer,
                       ),
                     ],
@@ -552,7 +552,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               onTap: () => _openChapterPicker(controller, readerState),
               child: Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 7 : 10,
+                  horizontal: isCompact ? 6 : 10,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
@@ -566,7 +566,9 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Ch. ${readerState.chapter}',
+                      isCompact
+                          ? '${readerState.chapter}'
+                          : 'Ch. ${readerState.chapter}',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontSize: isCompact ? 13 : null,
                         fontWeight: FontWeight.w700,
@@ -576,7 +578,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                     const SizedBox(width: 1),
                     Icon(
                       Icons.keyboard_arrow_down,
-                      size: isCompact ? 16 : 18,
+                      size: isCompact ? 15 : 18,
                       color: testamentPalette.onContainer,
                     ),
                   ],
@@ -594,7 +596,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               },
               child: Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 7 : 8,
+                  horizontal: isCompact ? 6 : 8,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
@@ -620,10 +622,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: BoxConstraints(
-              minWidth: isCompact ? 34 : 38,
+              minWidth: isCompact ? 30 : 38,
               minHeight: 36,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             icon: Badge(
               isLabelVisible: allBookmarks.isNotEmpty,
               label: Text('${allBookmarks.length}'),
@@ -638,10 +640,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: BoxConstraints(
-              minWidth: isCompact ? 34 : 38,
+              minWidth: isCompact ? 30 : 38,
               minHeight: 36,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             icon: const Icon(Icons.search, size: 20),
             onPressed: () => context.go('/search'),
           ),
@@ -652,14 +654,14 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: BoxConstraints(
-              minWidth: isCompact ? 34 : 38,
+              minWidth: isCompact ? 30 : 38,
               minHeight: 36,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             icon: const Icon(Icons.text_fields, size: 20),
             onPressed: () => _showDisplaySettings(context),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
       ),
       bottomNavigationBar: inSelectionMode
@@ -728,23 +730,23 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Expanded(
-                              child: Text(
-                                '${readerState.book.name} ${readerState.chapter}',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontSize: isCompact ? 20 : null,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                  color: readerState.book.testament == 'NT'
-                                      ? testamentPalette.accent
-                                      : null,
-                                ),
+                            Text(
+                              '${readerState.book.name} ${readerState.chapter}',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontSize: isCompact ? 20 : null,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                                color: readerState.book.testament == 'NT'
+                                    ? testamentPalette.accent
+                                    : null,
                               ),
                             ),
-                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -1637,36 +1639,45 @@ class _VerseSelectionBottomBar extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _VerseBarAction(
-                  key: const ValueKey('reader_multi_add_note'),
-                  icon: Icons.note_add_outlined,
-                  label: 'Add Note',
-                  onTap: onAddNote,
-                ),
-                _VerseBarAction(
-                  key: const ValueKey('reader_multi_link_note'),
-                  icon: Icons.add_link,
-                  label: 'Link Note',
-                  onTap: onLinkToNote,
-                ),
-                _VerseBarAction(
-                  key: const ValueKey('reader_multi_copy_link'),
-                  icon: Icons.link,
-                  label: 'Copy Link',
-                  onTap: onCopyLink,
-                ),
-                _VerseBarAction(
-                  key: const ValueKey('reader_multi_copy_text'),
-                  icon: Icons.copy_outlined,
-                  label: 'Copy Text',
-                  onTap: onCopyText,
-                ),
-              ],
+          child: AdaptiveContent(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _VerseBarAction(
+                      key: const ValueKey('reader_multi_add_note'),
+                      icon: Icons.note_add_outlined,
+                      label: 'Add Note',
+                      onTap: onAddNote,
+                    ),
+                  ),
+                  Expanded(
+                    child: _VerseBarAction(
+                      key: const ValueKey('reader_multi_link_note'),
+                      icon: Icons.add_link,
+                      label: 'Link Note',
+                      onTap: onLinkToNote,
+                    ),
+                  ),
+                  Expanded(
+                    child: _VerseBarAction(
+                      key: const ValueKey('reader_multi_copy_link'),
+                      icon: Icons.link,
+                      label: 'Copy Link',
+                      onTap: onCopyLink,
+                    ),
+                  ),
+                  Expanded(
+                    child: _VerseBarAction(
+                      key: const ValueKey('reader_multi_copy_text'),
+                      icon: Icons.copy_outlined,
+                      label: 'Copy Text',
+                      onTap: onCopyText,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1694,17 +1705,21 @@ class _VerseBarAction extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 21, color: theme.colorScheme.primary),
             const SizedBox(height: 3),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -1734,18 +1749,27 @@ class _ChapterFooterBar extends StatelessWidget {
     final disabledColor =
         theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35);
 
-    return Material(
-      key: const ValueKey('reader_chapter_capsule'),
-      elevation: 2,
-      shadowColor: Colors.black.withValues(alpha: 0.12),
-      color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.96),
-      shape: StadiumBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    final maxCapsuleWidth = (MediaQuery.sizeOf(context).width - 24).clamp(
+      180.0,
+      420.0,
+    );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxCapsuleWidth),
+      child: Material(
+        key: const ValueKey('reader_chapter_capsule'),
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.12),
+        color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.96),
+        shape: StadiumBorder(
+          side: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
           InkWell(
             key: const ValueKey('reader_prev_chapter'),
             onTap: state.hasPreviousChapter ? onPrevious : null,
@@ -1824,6 +1848,8 @@ class _ChapterFooterBar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

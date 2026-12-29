@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/connectivity/connectivity_provider.dart';
+import '../../core/theme/responsive.dart';
 import '../auth/auth_providers.dart';
 import '../friends/friends_models.dart';
 import '../friends/friends_repository.dart';
@@ -83,9 +84,10 @@ class _CreateGroupChatScreenState extends ConsumerState<CreateGroupChatScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('New Group')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: AdaptiveContent(
+        child: ListView(
+          padding: EdgeInsets.all(context.pagePadding),
+          children: [
           TextField(
             controller: _titleController,
             maxLength: 80,
@@ -159,6 +161,7 @@ class _CreateGroupChatScreenState extends ConsumerState<CreateGroupChatScreen> {
                 : () => _create(friends),
           ),
         ],
+      ),
       ),
     );
   }

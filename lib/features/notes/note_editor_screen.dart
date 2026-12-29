@@ -1058,6 +1058,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final theme = Theme.of(context);
     final linkColor = verseLinkColor(context);
     final surfaceColor = theme.colorScheme.surfaceContainerLowest;
+    final isCompact = context.isCompactPhone;
+    final actionMinWidth = isCompact ? 34.0 : 38.0;
+    final actionPad = EdgeInsets.symmetric(horizontal: isCompact ? 3 : 4);
+    final actionStyle = IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      minimumSize: Size(actionMinWidth, 36),
+      padding: actionPad,
+    );
+    final actionConstraints = BoxConstraints(
+      minWidth: actionMinWidth,
+      minHeight: 36,
+    );
 
     return PopScope(
       canPop: false,
@@ -1081,11 +1093,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     key: const ValueKey('note_undo_button'),
                     tooltip: 'Undo',
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    style: actionStyle,
+                    constraints: actionConstraints,
+                    padding: actionPad,
                     icon: const Icon(Icons.undo_rounded, size: 21),
                     onPressed: _canUndo ? _undo : null,
                   ),
@@ -1093,11 +1103,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     key: const ValueKey('note_redo_button'),
                     tooltip: 'Redo',
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    style: actionStyle,
+                    constraints: actionConstraints,
+                    padding: actionPad,
                     icon: const Icon(Icons.redo_rounded, size: 21),
                     onPressed: _canRedo ? _redo : null,
                   ),
@@ -1105,11 +1113,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     key: const ValueKey('note_pin_button'),
                     tooltip: _isPinned ? 'Unpin' : 'Pin',
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    style: actionStyle,
+                    constraints: actionConstraints,
+                    padding: actionPad,
                     icon: Icon(
                       _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                       size: 19,
@@ -1127,11 +1133,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   IconButton(
                     tooltip: _isPreviewMode ? 'Edit' : 'Read links',
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    style: actionStyle,
+                    constraints: actionConstraints,
+                    padding: actionPad,
                     icon: Icon(
                       _isPreviewMode
                           ? Icons.edit_outlined
@@ -1145,12 +1149,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     IconButton(
                       tooltip: 'Delete',
                       visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      constraints:
-                          const BoxConstraints(minWidth: 36, minHeight: 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      style: actionStyle,
+                      constraints: actionConstraints,
+                      padding: actionPad,
                       icon: const Icon(Icons.delete_outline_rounded, size: 20),
                       onPressed: _saving ? null : _deleteNote,
                     ),
@@ -1158,11 +1159,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     key: const ValueKey('note_save_button'),
                     tooltip: 'Save',
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    style: actionStyle,
+                    constraints: actionConstraints,
+                    padding: actionPad,
                     icon: const Icon(Icons.check_rounded, size: 23),
                     onPressed: _saving ? null : _saveNote,
                   ),
@@ -1216,7 +1215,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       Focus(
                         canRequestFocus: false,
                         descendantsAreFocusable: false,
-                        child: Row(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          runSpacing: 4,
                           children: [
                             InkWell(
                               key: const ValueKey('note_category_selector'),
@@ -1241,12 +1242,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    Text(
-                                      _category,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant,
+                                    Flexible(
+                                      child: Text(
+                                        _category,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
                                     Icon(

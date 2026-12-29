@@ -408,7 +408,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                context.pagePadding,
+                2,
+                context.pagePadding,
+                8,
+              ),
               child: PopupMenuButton<String>(
                 key: const ValueKey('notes_category_dropdown'),
                 initialValue: selectedCategory,
@@ -573,11 +578,12 @@ class _SelectionBottomBar extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
+          child: AdaptiveContent(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
                 _BottomActionItem(
                   key: const ValueKey('notes_bulk_pin_button'),
                   icon: allPinned
@@ -599,6 +605,7 @@ class _SelectionBottomBar extends StatelessWidget {
                   onTap: onDelete,
                 ),
               ],
+            ),
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/connectivity/connectivity_provider.dart';
+import '../../core/theme/responsive.dart';
 import '../auth/auth_providers.dart';
 import '../chat/chat_repository.dart';
 import '../notes/notes_controller.dart';
@@ -211,14 +212,15 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
           final isBlockedByOther =
               relation?.friendship.isBlockedByOther(myUid) == true;
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(friendProfileProvider(widget.friendUid));
-              ref.invalidate(friendPublicCodesProvider(widget.friendUid));
-            },
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+          return AdaptiveContent(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(friendProfileProvider(widget.friendUid));
+                ref.invalidate(friendPublicCodesProvider(widget.friendUid));
+              },
+              child: ListView(
+                padding: EdgeInsets.all(context.pagePadding),
+                children: [
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -481,6 +483,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                     },
                   ),
               ],
+            ),
             ),
           );
         },

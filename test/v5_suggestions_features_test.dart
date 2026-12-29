@@ -471,16 +471,25 @@ void main() {
   );
 
   testWidgets(
-    'Adapts cleanly across compact (320x568) and tablet (800x1280) viewports without layout overflows',
+    'Adapts cleanly across compact (320x568 @ 1.35x text), landscape (667x375), phone (390x844), and tablet (1024x1366) viewports without layout overflows',
     (WidgetTester tester) async {
       final h = await _harness();
 
-      for (final size in const [Size(320, 568), Size(800, 1280)]) {
-        tester.view.physicalSize = size;
+      const viewports = <({Size size, double textScale})>[
+        (size: Size(320, 568), textScale: 1.35),
+        (size: Size(667, 375), textScale: 1.0),
+        (size: Size(390, 844), textScale: 1.0),
+        (size: Size(1024, 1366), textScale: 1.0),
+      ];
+
+      for (final vp in viewports) {
+        tester.view.physicalSize = vp.size;
         tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = vp.textScale;
 
         await tester.pumpWidget(
           ProviderScope(
+            key: ValueKey(vp),
             overrides: [
               sharedPreferencesProvider.overrideWithValue(h.prefs),
               kjvDatabaseProvider.overrideWithValue(h.kjvDb),
@@ -500,7 +509,7 @@ void main() {
           tester.element(find.byType(KjvBibleApp)),
         );
 
-        // Test longest Tagalog book name on narrow screen!
+        // Test longest Tagalog book name on narrow & scaled screens + multi-select bar.
         await container
             .read(readerSettingsProvider.notifier)
             .setTranslation(BibleTranslation.tagalog);
@@ -510,12 +519,28 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
+        final firstVerseText =
+            h.tagalogDb.getChapterVerses(53, 3).first.text;
+        final v1Finder = find.textContaining(firstVerseText.substring(0, 14));
+        await tester.ensureVisible(v1Finder);
+        await tester.pumpAndSettle();
+        await tester.longPress(v1Finder);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('reader_selection_bottom_bar')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('reader_selection_close')));
+        await tester.pumpAndSettle();
+
         await tester.tap(find.text('Search'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         await tester.tap(find.text('Notes'));
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         await tester.tap(find.text('New Note'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -524,6 +549,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
       h.authRepo.dispose();

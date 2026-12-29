@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/responsive.dart';
 import '../auth/auth_providers.dart';
 import '../notes/notes_controller.dart';
 import '../notes/sync/sync_service.dart';
@@ -107,9 +108,10 @@ class _ImportCodeScreenState extends ConsumerState<ImportCodeScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Import Note Code')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: AdaptiveContent(
+        child: ListView(
+          padding: EdgeInsets.all(context.pagePadding),
+          children: [
           TextField(
             controller: _codeController,
             textCapitalization: TextCapitalization.characters,
@@ -205,6 +207,7 @@ class _ImportCodeScreenState extends ConsumerState<ImportCodeScreen> {
             ),
           ],
         ],
+      ),
       ),
     );
   }

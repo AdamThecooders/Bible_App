@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/routing/auth_gate.dart';
+import '../../core/theme/responsive.dart';
 import 'auth_models.dart';
 import 'auth_providers.dart';
 import 'otp_verification_screen.dart';
@@ -91,9 +92,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        child: AdaptiveContent(
+          maxWidth: 520,
+          child: ListView(
+            padding: EdgeInsets.all(context.pagePadding),
+            children: [
             if (isMock)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -154,8 +157,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   : const Text('Sign In'),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton(
                   onPressed: _loading
@@ -177,6 +182,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: _loading ? null : _continueAsGuest,
             ),
           ],
+        ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/database_providers.dart';
+import '../../core/theme/responsive.dart';
 import '../auth/auth_providers.dart';
 import 'share_code_models.dart';
 import 'share_code_repository.dart';
@@ -148,9 +149,11 @@ class _ShareNotesScreenState extends ConsumerState<ShareNotesScreen> {
       appBar: AppBar(title: const Text('Share Notes via Code')),
       body: _loadingNotes
           ? const Center(child: CircularProgressIndicator())
-          : _generated != null
-              ? _buildGeneratedView(theme, _generated!)
-              : _buildSelectionView(theme),
+          : AdaptiveContent(
+              child: _generated != null
+                  ? _buildGeneratedView(theme, _generated!)
+                  : _buildSelectionView(theme),
+            ),
     );
   }
 
