@@ -14,7 +14,9 @@ import '../../core/verse_link/verse_anchor.dart';
 import '../auth/auth_providers.dart';
 import '../notes/note_editor_screen.dart';
 import '../notes/sync/sync_service.dart';
+import '../reading_plans/reading_plans_provider.dart';
 import '../search/scripture_picker_sheet.dart';
+import '../verse_of_the_day/verse_of_the_day_card.dart';
 import 'bible_reader_controller.dart';
 
 class BibleReaderScreen extends ConsumerStatefulWidget {
@@ -616,13 +618,28 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
         ),
         actions: [
           IconButton(
+            key: const ValueKey('reader_plans_button'),
+            tooltip: 'Reading Plans',
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: BoxConstraints(
+              minWidth: isCompact ? 28 : 36,
+              minHeight: 36,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            icon: const Icon(Icons.calendar_today_outlined, size: 19),
+            onPressed: () => context.push('/plans'),
+          ),
+          IconButton(
             tooltip: 'Bookmarks',
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: BoxConstraints(
-              minWidth: isCompact ? 30 : 38,
+              minWidth: isCompact ? 28 : 36,
               minHeight: 36,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -633,20 +650,21 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
             ),
             onPressed: () => _showBookmarksSheet(context, controller),
           ),
-          IconButton(
-            tooltip: 'Search Bible',
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          if (!isCompact)
+            IconButton(
+              tooltip: 'Search Bible',
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              constraints: const BoxConstraints(
+                minWidth: 36,
+                minHeight: 36,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              icon: const Icon(Icons.search, size: 20),
+              onPressed: () => context.go('/search'),
             ),
-            constraints: BoxConstraints(
-              minWidth: isCompact ? 30 : 38,
-              minHeight: 36,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            icon: const Icon(Icons.search, size: 20),
-            onPressed: () => context.go('/search'),
-          ),
           IconButton(
             tooltip: 'Reader Display Settings',
             visualDensity: VisualDensity.compact,
@@ -654,7 +672,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: BoxConstraints(
-              minWidth: isCompact ? 30 : 38,
+              minWidth: isCompact ? 28 : 36,
               minHeight: 36,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -682,6 +700,8 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
           : null,
       body: Column(
         children: [
+          if (ref.watch(activePlanReadingContextProvider) != null)
+            _PlanSessionBanner(),
           if (readerState.highlightedVerseStart != null)
             Material(
               color: theme.colorScheme.secondaryContainer,
@@ -730,6 +750,8 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const VerseOfTheDayCard(),
+                        const _ActivePlanQuickStrip(),
                         Wrap(
                           spacing: 8,
                           runSpacing: 6,
@@ -1414,6 +1436,13 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen> {
                       value: settings.isDarkMode,
                       onChanged: notifier.setDarkMode,
                     ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: const Icon(Icons.wb_sunny_outlined),
+                      title: const Text('Show Verse of the Day'),
+                      value: settings.showVerseOfTheDay,
+                      onChanged: notifier.setShowVerseOfTheDay,
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1849,6 +1878,149 @@ class _ChapterFooterBar extends StatelessWidget {
           ),
         ],
       ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanSessionBanner extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ctx = ref.watch(activePlanReadingContextProvider);
+    if (ctx == null) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final horizPad = context.readerHorizontalPadding;
+    final progress = ref.watch(planProgressByIdProvider(ctx.planId));
+    final isDone = progress?.completedDays.contains(ctx.dayNumber) ?? false;
+
+    return Material(
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizPad, vertical: 6),
+        child: AdaptiveContent(
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 15,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  onTap: () => context.push('/plans/${ctx.planId}'),
+                  child: Text(
+                    '${ctx.planTitle} · Day ${ctx.dayNumber}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              TextButton.icon(
+                key: const ValueKey('plan_banner_toggle_done'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
+                ),
+                icon: Icon(
+                  isDone ? Icons.check_circle : Icons.check_circle_outline,
+                  size: 16,
+                ),
+                label: Text(isDone ? 'Done' : 'Complete'),
+                onPressed: () async {
+                  await ref.read(appDatabaseProvider).toggleDayCompletion(
+                        enrollmentId: ctx.enrollmentId,
+                        dayNumber: ctx.dayNumber,
+                      );
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                color: theme.colorScheme.onPrimaryContainer,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  ref.read(activePlanReadingContextProvider.notifier).state =
+                      null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivePlanQuickStrip extends ConsumerWidget {
+  const _ActivePlanQuickStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(activePlanProgressProvider);
+    if (progress == null) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final dayNum = progress.nextIncompleteDayNumber;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        key: const ValueKey('reader_active_plan_strip'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/plans'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.auto_stories_outlined,
+                size: 16,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  progress.isCompleted
+                      ? '${progress.plan.title} · Completed'
+                      : '${progress.plan.title} · Day $dayNum of ${progress.totalDays}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              if (progress.streakDays > 0) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '${progress.streakDays}d',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.secondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );

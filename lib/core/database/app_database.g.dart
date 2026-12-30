@@ -5536,6 +5536,1177 @@ class VerseBookmarksCompanion extends UpdateCompanion<VerseBookmark> {
   }
 }
 
+class $CustomReadingPlansTable extends CustomReadingPlans
+    with TableInfo<$CustomReadingPlansTable, CustomReadingPlan> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomReadingPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Custom'),
+  );
+  static const VerificationMeta _daysJsonMeta = const VerificationMeta(
+    'daysJson',
+  );
+  @override
+  late final GeneratedColumn<String> daysJson = GeneratedColumn<String>(
+    'days_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    description,
+    category,
+    daysJson,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_reading_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomReadingPlan> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('days_json')) {
+      context.handle(
+        _daysJsonMeta,
+        daysJson.isAcceptableOrUnknown(data['days_json']!, _daysJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_daysJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomReadingPlan map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomReadingPlan(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      daysJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}days_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomReadingPlansTable createAlias(String alias) {
+    return $CustomReadingPlansTable(attachedDatabase, alias);
+  }
+}
+
+class CustomReadingPlan extends DataClass
+    implements Insertable<CustomReadingPlan> {
+  final String id;
+  final String title;
+  final String description;
+  final String category;
+  final String daysJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const CustomReadingPlan({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.daysJson,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['description'] = Variable<String>(description);
+    map['category'] = Variable<String>(category);
+    map['days_json'] = Variable<String>(daysJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  CustomReadingPlansCompanion toCompanion(bool nullToAbsent) {
+    return CustomReadingPlansCompanion(
+      id: Value(id),
+      title: Value(title),
+      description: Value(description),
+      category: Value(category),
+      daysJson: Value(daysJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CustomReadingPlan.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomReadingPlan(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String>(json['description']),
+      category: serializer.fromJson<String>(json['category']),
+      daysJson: serializer.fromJson<String>(json['daysJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String>(description),
+      'category': serializer.toJson<String>(category),
+      'daysJson': serializer.toJson<String>(daysJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  CustomReadingPlan copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? category,
+    String? daysJson,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => CustomReadingPlan(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    category: category ?? this.category,
+    daysJson: daysJson ?? this.daysJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CustomReadingPlan copyWithCompanion(CustomReadingPlansCompanion data) {
+    return CustomReadingPlan(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      category: data.category.present ? data.category.value : this.category,
+      daysJson: data.daysJson.present ? data.daysJson.value : this.daysJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomReadingPlan(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('category: $category, ')
+          ..write('daysJson: $daysJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    description,
+    category,
+    daysJson,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomReadingPlan &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.category == this.category &&
+          other.daysJson == this.daysJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CustomReadingPlansCompanion extends UpdateCompanion<CustomReadingPlan> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> description;
+  final Value<String> category;
+  final Value<String> daysJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const CustomReadingPlansCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.category = const Value.absent(),
+    this.daysJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomReadingPlansCompanion.insert({
+    required String id,
+    required String title,
+    this.description = const Value.absent(),
+    this.category = const Value.absent(),
+    required String daysJson,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       daysJson = Value(daysJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CustomReadingPlan> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? category,
+    Expression<String>? daysJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (category != null) 'category': category,
+      if (daysJson != null) 'days_json': daysJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomReadingPlansCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? description,
+    Value<String>? category,
+    Value<String>? daysJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CustomReadingPlansCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      category: category ?? this.category,
+      daysJson: daysJson ?? this.daysJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (daysJson.present) {
+      map['days_json'] = Variable<String>(daysJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomReadingPlansCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('category: $category, ')
+          ..write('daysJson: $daysJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReadingPlanEnrollmentsTable extends ReadingPlanEnrollments
+    with TableInfo<$ReadingPlanEnrollmentsTable, ReadingPlanEnrollment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingPlanEnrollmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _planIdMeta = const VerificationMeta('planId');
+  @override
+  late final GeneratedColumn<String> planId = GeneratedColumn<String>(
+    'plan_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastCompletedAtMeta = const VerificationMeta(
+    'lastCompletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastCompletedAt =
+      GeneratedColumn<DateTime>(
+        'last_completed_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    planId,
+    isActive,
+    startedAt,
+    lastCompletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_plan_enrollments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReadingPlanEnrollment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('plan_id')) {
+      context.handle(
+        _planIdMeta,
+        planId.isAcceptableOrUnknown(data['plan_id']!, _planIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_planIdMeta);
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('last_completed_at')) {
+      context.handle(
+        _lastCompletedAtMeta,
+        lastCompletedAt.isAcceptableOrUnknown(
+          data['last_completed_at']!,
+          _lastCompletedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReadingPlanEnrollment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingPlanEnrollment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      planId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plan_id'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      lastCompletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $ReadingPlanEnrollmentsTable createAlias(String alias) {
+    return $ReadingPlanEnrollmentsTable(attachedDatabase, alias);
+  }
+}
+
+class ReadingPlanEnrollment extends DataClass
+    implements Insertable<ReadingPlanEnrollment> {
+  final String id;
+  final String planId;
+  final bool isActive;
+  final DateTime startedAt;
+  final DateTime? lastCompletedAt;
+  const ReadingPlanEnrollment({
+    required this.id,
+    required this.planId,
+    required this.isActive,
+    required this.startedAt,
+    this.lastCompletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['plan_id'] = Variable<String>(planId);
+    map['is_active'] = Variable<bool>(isActive);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || lastCompletedAt != null) {
+      map['last_completed_at'] = Variable<DateTime>(lastCompletedAt);
+    }
+    return map;
+  }
+
+  ReadingPlanEnrollmentsCompanion toCompanion(bool nullToAbsent) {
+    return ReadingPlanEnrollmentsCompanion(
+      id: Value(id),
+      planId: Value(planId),
+      isActive: Value(isActive),
+      startedAt: Value(startedAt),
+      lastCompletedAt: lastCompletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCompletedAt),
+    );
+  }
+
+  factory ReadingPlanEnrollment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingPlanEnrollment(
+      id: serializer.fromJson<String>(json['id']),
+      planId: serializer.fromJson<String>(json['planId']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      lastCompletedAt: serializer.fromJson<DateTime?>(json['lastCompletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'planId': serializer.toJson<String>(planId),
+      'isActive': serializer.toJson<bool>(isActive),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'lastCompletedAt': serializer.toJson<DateTime?>(lastCompletedAt),
+    };
+  }
+
+  ReadingPlanEnrollment copyWith({
+    String? id,
+    String? planId,
+    bool? isActive,
+    DateTime? startedAt,
+    Value<DateTime?> lastCompletedAt = const Value.absent(),
+  }) => ReadingPlanEnrollment(
+    id: id ?? this.id,
+    planId: planId ?? this.planId,
+    isActive: isActive ?? this.isActive,
+    startedAt: startedAt ?? this.startedAt,
+    lastCompletedAt: lastCompletedAt.present
+        ? lastCompletedAt.value
+        : this.lastCompletedAt,
+  );
+  ReadingPlanEnrollment copyWithCompanion(
+    ReadingPlanEnrollmentsCompanion data,
+  ) {
+    return ReadingPlanEnrollment(
+      id: data.id.present ? data.id.value : this.id,
+      planId: data.planId.present ? data.planId.value : this.planId,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      lastCompletedAt: data.lastCompletedAt.present
+          ? data.lastCompletedAt.value
+          : this.lastCompletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPlanEnrollment(')
+          ..write('id: $id, ')
+          ..write('planId: $planId, ')
+          ..write('isActive: $isActive, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('lastCompletedAt: $lastCompletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, planId, isActive, startedAt, lastCompletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingPlanEnrollment &&
+          other.id == this.id &&
+          other.planId == this.planId &&
+          other.isActive == this.isActive &&
+          other.startedAt == this.startedAt &&
+          other.lastCompletedAt == this.lastCompletedAt);
+}
+
+class ReadingPlanEnrollmentsCompanion
+    extends UpdateCompanion<ReadingPlanEnrollment> {
+  final Value<String> id;
+  final Value<String> planId;
+  final Value<bool> isActive;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> lastCompletedAt;
+  final Value<int> rowid;
+  const ReadingPlanEnrollmentsCompanion({
+    this.id = const Value.absent(),
+    this.planId = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.lastCompletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReadingPlanEnrollmentsCompanion.insert({
+    required String id,
+    required String planId,
+    this.isActive = const Value.absent(),
+    required DateTime startedAt,
+    this.lastCompletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       planId = Value(planId),
+       startedAt = Value(startedAt);
+  static Insertable<ReadingPlanEnrollment> custom({
+    Expression<String>? id,
+    Expression<String>? planId,
+    Expression<bool>? isActive,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? lastCompletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (planId != null) 'plan_id': planId,
+      if (isActive != null) 'is_active': isActive,
+      if (startedAt != null) 'started_at': startedAt,
+      if (lastCompletedAt != null) 'last_completed_at': lastCompletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReadingPlanEnrollmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? planId,
+    Value<bool>? isActive,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? lastCompletedAt,
+    Value<int>? rowid,
+  }) {
+    return ReadingPlanEnrollmentsCompanion(
+      id: id ?? this.id,
+      planId: planId ?? this.planId,
+      isActive: isActive ?? this.isActive,
+      startedAt: startedAt ?? this.startedAt,
+      lastCompletedAt: lastCompletedAt ?? this.lastCompletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (planId.present) {
+      map['plan_id'] = Variable<String>(planId.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (lastCompletedAt.present) {
+      map['last_completed_at'] = Variable<DateTime>(lastCompletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPlanEnrollmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('planId: $planId, ')
+          ..write('isActive: $isActive, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('lastCompletedAt: $lastCompletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReadingPlanDayCompletionsTable extends ReadingPlanDayCompletions
+    with TableInfo<$ReadingPlanDayCompletionsTable, ReadingPlanDayCompletion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingPlanDayCompletionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enrollmentIdMeta = const VerificationMeta(
+    'enrollmentId',
+  );
+  @override
+  late final GeneratedColumn<String> enrollmentId = GeneratedColumn<String>(
+    'enrollment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayNumberMeta = const VerificationMeta(
+    'dayNumber',
+  );
+  @override
+  late final GeneratedColumn<int> dayNumber = GeneratedColumn<int>(
+    'day_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    enrollmentId,
+    dayNumber,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_plan_day_completions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReadingPlanDayCompletion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('enrollment_id')) {
+      context.handle(
+        _enrollmentIdMeta,
+        enrollmentId.isAcceptableOrUnknown(
+          data['enrollment_id']!,
+          _enrollmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_enrollmentIdMeta);
+    }
+    if (data.containsKey('day_number')) {
+      context.handle(
+        _dayNumberMeta,
+        dayNumber.isAcceptableOrUnknown(data['day_number']!, _dayNumberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayNumberMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_completedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReadingPlanDayCompletion map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingPlanDayCompletion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      enrollmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}enrollment_id'],
+      )!,
+      dayNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_number'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ReadingPlanDayCompletionsTable createAlias(String alias) {
+    return $ReadingPlanDayCompletionsTable(attachedDatabase, alias);
+  }
+}
+
+class ReadingPlanDayCompletion extends DataClass
+    implements Insertable<ReadingPlanDayCompletion> {
+  final String id;
+  final String enrollmentId;
+  final int dayNumber;
+  final DateTime completedAt;
+  const ReadingPlanDayCompletion({
+    required this.id,
+    required this.enrollmentId,
+    required this.dayNumber,
+    required this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['enrollment_id'] = Variable<String>(enrollmentId);
+    map['day_number'] = Variable<int>(dayNumber);
+    map['completed_at'] = Variable<DateTime>(completedAt);
+    return map;
+  }
+
+  ReadingPlanDayCompletionsCompanion toCompanion(bool nullToAbsent) {
+    return ReadingPlanDayCompletionsCompanion(
+      id: Value(id),
+      enrollmentId: Value(enrollmentId),
+      dayNumber: Value(dayNumber),
+      completedAt: Value(completedAt),
+    );
+  }
+
+  factory ReadingPlanDayCompletion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingPlanDayCompletion(
+      id: serializer.fromJson<String>(json['id']),
+      enrollmentId: serializer.fromJson<String>(json['enrollmentId']),
+      dayNumber: serializer.fromJson<int>(json['dayNumber']),
+      completedAt: serializer.fromJson<DateTime>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'enrollmentId': serializer.toJson<String>(enrollmentId),
+      'dayNumber': serializer.toJson<int>(dayNumber),
+      'completedAt': serializer.toJson<DateTime>(completedAt),
+    };
+  }
+
+  ReadingPlanDayCompletion copyWith({
+    String? id,
+    String? enrollmentId,
+    int? dayNumber,
+    DateTime? completedAt,
+  }) => ReadingPlanDayCompletion(
+    id: id ?? this.id,
+    enrollmentId: enrollmentId ?? this.enrollmentId,
+    dayNumber: dayNumber ?? this.dayNumber,
+    completedAt: completedAt ?? this.completedAt,
+  );
+  ReadingPlanDayCompletion copyWithCompanion(
+    ReadingPlanDayCompletionsCompanion data,
+  ) {
+    return ReadingPlanDayCompletion(
+      id: data.id.present ? data.id.value : this.id,
+      enrollmentId: data.enrollmentId.present
+          ? data.enrollmentId.value
+          : this.enrollmentId,
+      dayNumber: data.dayNumber.present ? data.dayNumber.value : this.dayNumber,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPlanDayCompletion(')
+          ..write('id: $id, ')
+          ..write('enrollmentId: $enrollmentId, ')
+          ..write('dayNumber: $dayNumber, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, enrollmentId, dayNumber, completedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingPlanDayCompletion &&
+          other.id == this.id &&
+          other.enrollmentId == this.enrollmentId &&
+          other.dayNumber == this.dayNumber &&
+          other.completedAt == this.completedAt);
+}
+
+class ReadingPlanDayCompletionsCompanion
+    extends UpdateCompanion<ReadingPlanDayCompletion> {
+  final Value<String> id;
+  final Value<String> enrollmentId;
+  final Value<int> dayNumber;
+  final Value<DateTime> completedAt;
+  final Value<int> rowid;
+  const ReadingPlanDayCompletionsCompanion({
+    this.id = const Value.absent(),
+    this.enrollmentId = const Value.absent(),
+    this.dayNumber = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReadingPlanDayCompletionsCompanion.insert({
+    required String id,
+    required String enrollmentId,
+    required int dayNumber,
+    required DateTime completedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       enrollmentId = Value(enrollmentId),
+       dayNumber = Value(dayNumber),
+       completedAt = Value(completedAt);
+  static Insertable<ReadingPlanDayCompletion> custom({
+    Expression<String>? id,
+    Expression<String>? enrollmentId,
+    Expression<int>? dayNumber,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (enrollmentId != null) 'enrollment_id': enrollmentId,
+      if (dayNumber != null) 'day_number': dayNumber,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReadingPlanDayCompletionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? enrollmentId,
+    Value<int>? dayNumber,
+    Value<DateTime>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return ReadingPlanDayCompletionsCompanion(
+      id: id ?? this.id,
+      enrollmentId: enrollmentId ?? this.enrollmentId,
+      dayNumber: dayNumber ?? this.dayNumber,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (enrollmentId.present) {
+      map['enrollment_id'] = Variable<String>(enrollmentId.value);
+    }
+    if (dayNumber.present) {
+      map['day_number'] = Variable<int>(dayNumber.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPlanDayCompletionsCompanion(')
+          ..write('id: $id, ')
+          ..write('enrollmentId: $enrollmentId, ')
+          ..write('dayNumber: $dayNumber, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5558,6 +6729,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $MockConversationsTable(this);
   late final $MockMessagesTable mockMessages = $MockMessagesTable(this);
   late final $VerseBookmarksTable verseBookmarks = $VerseBookmarksTable(this);
+  late final $CustomReadingPlansTable customReadingPlans =
+      $CustomReadingPlansTable(this);
+  late final $ReadingPlanEnrollmentsTable readingPlanEnrollments =
+      $ReadingPlanEnrollmentsTable(this);
+  late final $ReadingPlanDayCompletionsTable readingPlanDayCompletions =
+      $ReadingPlanDayCompletionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5573,6 +6750,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mockConversations,
     mockMessages,
     verseBookmarks,
+    customReadingPlans,
+    readingPlanEnrollments,
+    readingPlanDayCompletions,
   ];
 }
 
@@ -8363,6 +9543,684 @@ typedef $$VerseBookmarksTableProcessedTableManager =
       VerseBookmark,
       PrefetchHooks Function()
     >;
+typedef $$CustomReadingPlansTableCreateCompanionBuilder =
+    CustomReadingPlansCompanion Function({
+      required String id,
+      required String title,
+      Value<String> description,
+      Value<String> category,
+      required String daysJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CustomReadingPlansTableUpdateCompanionBuilder =
+    CustomReadingPlansCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> description,
+      Value<String> category,
+      Value<String> daysJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CustomReadingPlansTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomReadingPlansTable> {
+  $$CustomReadingPlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomReadingPlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomReadingPlansTable> {
+  $$CustomReadingPlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomReadingPlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomReadingPlansTable> {
+  $$CustomReadingPlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get daysJson =>
+      $composableBuilder(column: $table.daysJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CustomReadingPlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomReadingPlansTable,
+          CustomReadingPlan,
+          $$CustomReadingPlansTableFilterComposer,
+          $$CustomReadingPlansTableOrderingComposer,
+          $$CustomReadingPlansTableAnnotationComposer,
+          $$CustomReadingPlansTableCreateCompanionBuilder,
+          $$CustomReadingPlansTableUpdateCompanionBuilder,
+          (
+            CustomReadingPlan,
+            BaseReferences<
+              _$AppDatabase,
+              $CustomReadingPlansTable,
+              CustomReadingPlan
+            >,
+          ),
+          CustomReadingPlan,
+          PrefetchHooks Function()
+        > {
+  $$CustomReadingPlansTableTableManager(
+    _$AppDatabase db,
+    $CustomReadingPlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomReadingPlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomReadingPlansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomReadingPlansTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> daysJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomReadingPlansCompanion(
+                id: id,
+                title: title,
+                description: description,
+                category: category,
+                daysJson: daysJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<String> description = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                required String daysJson,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomReadingPlansCompanion.insert(
+                id: id,
+                title: title,
+                description: description,
+                category: category,
+                daysJson: daysJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomReadingPlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomReadingPlansTable,
+      CustomReadingPlan,
+      $$CustomReadingPlansTableFilterComposer,
+      $$CustomReadingPlansTableOrderingComposer,
+      $$CustomReadingPlansTableAnnotationComposer,
+      $$CustomReadingPlansTableCreateCompanionBuilder,
+      $$CustomReadingPlansTableUpdateCompanionBuilder,
+      (
+        CustomReadingPlan,
+        BaseReferences<
+          _$AppDatabase,
+          $CustomReadingPlansTable,
+          CustomReadingPlan
+        >,
+      ),
+      CustomReadingPlan,
+      PrefetchHooks Function()
+    >;
+typedef $$ReadingPlanEnrollmentsTableCreateCompanionBuilder =
+    ReadingPlanEnrollmentsCompanion Function({
+      required String id,
+      required String planId,
+      Value<bool> isActive,
+      required DateTime startedAt,
+      Value<DateTime?> lastCompletedAt,
+      Value<int> rowid,
+    });
+typedef $$ReadingPlanEnrollmentsTableUpdateCompanionBuilder =
+    ReadingPlanEnrollmentsCompanion Function({
+      Value<String> id,
+      Value<String> planId,
+      Value<bool> isActive,
+      Value<DateTime> startedAt,
+      Value<DateTime?> lastCompletedAt,
+      Value<int> rowid,
+    });
+
+class $$ReadingPlanEnrollmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingPlanEnrollmentsTable> {
+  $$ReadingPlanEnrollmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get planId => $composableBuilder(
+    column: $table.planId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastCompletedAt => $composableBuilder(
+    column: $table.lastCompletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReadingPlanEnrollmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingPlanEnrollmentsTable> {
+  $$ReadingPlanEnrollmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get planId => $composableBuilder(
+    column: $table.planId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastCompletedAt => $composableBuilder(
+    column: $table.lastCompletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReadingPlanEnrollmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingPlanEnrollmentsTable> {
+  $$ReadingPlanEnrollmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get planId =>
+      $composableBuilder(column: $table.planId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastCompletedAt => $composableBuilder(
+    column: $table.lastCompletedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ReadingPlanEnrollmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReadingPlanEnrollmentsTable,
+          ReadingPlanEnrollment,
+          $$ReadingPlanEnrollmentsTableFilterComposer,
+          $$ReadingPlanEnrollmentsTableOrderingComposer,
+          $$ReadingPlanEnrollmentsTableAnnotationComposer,
+          $$ReadingPlanEnrollmentsTableCreateCompanionBuilder,
+          $$ReadingPlanEnrollmentsTableUpdateCompanionBuilder,
+          (
+            ReadingPlanEnrollment,
+            BaseReferences<
+              _$AppDatabase,
+              $ReadingPlanEnrollmentsTable,
+              ReadingPlanEnrollment
+            >,
+          ),
+          ReadingPlanEnrollment,
+          PrefetchHooks Function()
+        > {
+  $$ReadingPlanEnrollmentsTableTableManager(
+    _$AppDatabase db,
+    $ReadingPlanEnrollmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingPlanEnrollmentsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ReadingPlanEnrollmentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReadingPlanEnrollmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> planId = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> lastCompletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReadingPlanEnrollmentsCompanion(
+                id: id,
+                planId: planId,
+                isActive: isActive,
+                startedAt: startedAt,
+                lastCompletedAt: lastCompletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String planId,
+                Value<bool> isActive = const Value.absent(),
+                required DateTime startedAt,
+                Value<DateTime?> lastCompletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReadingPlanEnrollmentsCompanion.insert(
+                id: id,
+                planId: planId,
+                isActive: isActive,
+                startedAt: startedAt,
+                lastCompletedAt: lastCompletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReadingPlanEnrollmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReadingPlanEnrollmentsTable,
+      ReadingPlanEnrollment,
+      $$ReadingPlanEnrollmentsTableFilterComposer,
+      $$ReadingPlanEnrollmentsTableOrderingComposer,
+      $$ReadingPlanEnrollmentsTableAnnotationComposer,
+      $$ReadingPlanEnrollmentsTableCreateCompanionBuilder,
+      $$ReadingPlanEnrollmentsTableUpdateCompanionBuilder,
+      (
+        ReadingPlanEnrollment,
+        BaseReferences<
+          _$AppDatabase,
+          $ReadingPlanEnrollmentsTable,
+          ReadingPlanEnrollment
+        >,
+      ),
+      ReadingPlanEnrollment,
+      PrefetchHooks Function()
+    >;
+typedef $$ReadingPlanDayCompletionsTableCreateCompanionBuilder =
+    ReadingPlanDayCompletionsCompanion Function({
+      required String id,
+      required String enrollmentId,
+      required int dayNumber,
+      required DateTime completedAt,
+      Value<int> rowid,
+    });
+typedef $$ReadingPlanDayCompletionsTableUpdateCompanionBuilder =
+    ReadingPlanDayCompletionsCompanion Function({
+      Value<String> id,
+      Value<String> enrollmentId,
+      Value<int> dayNumber,
+      Value<DateTime> completedAt,
+      Value<int> rowid,
+    });
+
+class $$ReadingPlanDayCompletionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingPlanDayCompletionsTable> {
+  $$ReadingPlanDayCompletionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get enrollmentId => $composableBuilder(
+    column: $table.enrollmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dayNumber => $composableBuilder(
+    column: $table.dayNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReadingPlanDayCompletionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingPlanDayCompletionsTable> {
+  $$ReadingPlanDayCompletionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get enrollmentId => $composableBuilder(
+    column: $table.enrollmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dayNumber => $composableBuilder(
+    column: $table.dayNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReadingPlanDayCompletionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingPlanDayCompletionsTable> {
+  $$ReadingPlanDayCompletionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get enrollmentId => $composableBuilder(
+    column: $table.enrollmentId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dayNumber =>
+      $composableBuilder(column: $table.dayNumber, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ReadingPlanDayCompletionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReadingPlanDayCompletionsTable,
+          ReadingPlanDayCompletion,
+          $$ReadingPlanDayCompletionsTableFilterComposer,
+          $$ReadingPlanDayCompletionsTableOrderingComposer,
+          $$ReadingPlanDayCompletionsTableAnnotationComposer,
+          $$ReadingPlanDayCompletionsTableCreateCompanionBuilder,
+          $$ReadingPlanDayCompletionsTableUpdateCompanionBuilder,
+          (
+            ReadingPlanDayCompletion,
+            BaseReferences<
+              _$AppDatabase,
+              $ReadingPlanDayCompletionsTable,
+              ReadingPlanDayCompletion
+            >,
+          ),
+          ReadingPlanDayCompletion,
+          PrefetchHooks Function()
+        > {
+  $$ReadingPlanDayCompletionsTableTableManager(
+    _$AppDatabase db,
+    $ReadingPlanDayCompletionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingPlanDayCompletionsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ReadingPlanDayCompletionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReadingPlanDayCompletionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> enrollmentId = const Value.absent(),
+                Value<int> dayNumber = const Value.absent(),
+                Value<DateTime> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReadingPlanDayCompletionsCompanion(
+                id: id,
+                enrollmentId: enrollmentId,
+                dayNumber: dayNumber,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String enrollmentId,
+                required int dayNumber,
+                required DateTime completedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ReadingPlanDayCompletionsCompanion.insert(
+                id: id,
+                enrollmentId: enrollmentId,
+                dayNumber: dayNumber,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReadingPlanDayCompletionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReadingPlanDayCompletionsTable,
+      ReadingPlanDayCompletion,
+      $$ReadingPlanDayCompletionsTableFilterComposer,
+      $$ReadingPlanDayCompletionsTableOrderingComposer,
+      $$ReadingPlanDayCompletionsTableAnnotationComposer,
+      $$ReadingPlanDayCompletionsTableCreateCompanionBuilder,
+      $$ReadingPlanDayCompletionsTableUpdateCompanionBuilder,
+      (
+        ReadingPlanDayCompletion,
+        BaseReferences<
+          _$AppDatabase,
+          $ReadingPlanDayCompletionsTable,
+          ReadingPlanDayCompletion
+        >,
+      ),
+      ReadingPlanDayCompletion,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8387,4 +10245,16 @@ class $AppDatabaseManager {
       $$MockMessagesTableTableManager(_db, _db.mockMessages);
   $$VerseBookmarksTableTableManager get verseBookmarks =>
       $$VerseBookmarksTableTableManager(_db, _db.verseBookmarks);
+  $$CustomReadingPlansTableTableManager get customReadingPlans =>
+      $$CustomReadingPlansTableTableManager(_db, _db.customReadingPlans);
+  $$ReadingPlanEnrollmentsTableTableManager get readingPlanEnrollments =>
+      $$ReadingPlanEnrollmentsTableTableManager(
+        _db,
+        _db.readingPlanEnrollments,
+      );
+  $$ReadingPlanDayCompletionsTableTableManager get readingPlanDayCompletions =>
+      $$ReadingPlanDayCompletionsTableTableManager(
+        _db,
+        _db.readingPlanDayCompletions,
+      );
 }

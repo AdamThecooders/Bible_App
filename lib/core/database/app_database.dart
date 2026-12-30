@@ -166,6 +166,47 @@ class VerseBookmarks extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// User-created custom Reading Plans stored 100% offline.
+class CustomReadingPlans extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get category => text().withDefault(const Constant('Custom'))();
+  TextColumn get daysJson => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Active and past Reading Plan enrollments (template or custom plans).
+class ReadingPlanEnrollments extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId => text()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get lastCompletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Day-level completion tracking for an enrolled Reading Plan.
+class ReadingPlanDayCompletions extends Table {
+  TextColumn get id => text()(); // '${enrollmentId}_$dayNumber'
+  TextColumn get enrollmentId => text().references(
+        ReadingPlanEnrollments,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  IntColumn get dayNumber => integer()();
+  DateTimeColumn get completedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 class NoteWithAnchors {
   const NoteWithAnchors({
     required this.note,
@@ -220,6 +261,9 @@ class SharedNoteDraft {
     MockConversations,
     MockMessages,
     VerseBookmarks,
+    CustomReadingPlans,
+    ReadingPlanEnrollments,
+    ReadingPlanDayCompletions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -240,7 +284,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -264,6 +308,11 @@ class AppDatabase extends _$AppDatabase {
           if (from < 5) {
             await m.addColumn(notes, notes.isPinned);
             await m.addColumn(mockCloudNotes, mockCloudNotes.isPinned);
+          }
+          if (from < 6) {
+            await m.createTable(customReadingPlans);
+            await m.createTable(readingPlanEnrollments);
+            await m.createTable(readingPlanDayCompletions);
           }
         },
         beforeOpen: (details) async {
@@ -916,5 +965,244 @@ class AppDatabase extends _$AppDatabase {
         queuedAt: nowUtc,
       ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Offline Reading Plans (Templates + Custom Plans + Progress)
+  // ---------------------------------------------------------------------------
+
+  Stream<List<CustomReadingPlan>> watchCustomReadingPlans() {
+    return (select(customReadingPlans)
+          ..orderBy([(p) => OrderingTerm.desc(p.updatedAt)]))
+        .watch();
+  }
+
+  Future<CustomReadingPlan?> getCustomReadingPlan(String id) {
+    return (select(customReadingPlans)..where((p) => p.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<CustomReadingPlan> saveCustomReadingPlan({
+    String? id,
+    required String title,
+    String description = '',
+    String category = 'Custom',
+    required String daysJson,
+  }) async {
+    final planId = id ?? _uuid.v4();
+    final nowUtc = DateTime.now().toUtc();
+    final existing = await getCustomReadingPlan(planId);
+    if (existing == null) {
+      await into(customReadingPlans).insert(
+        CustomReadingPlansCompanion.insert(
+          id: planId,
+          title: title.trim(),
+          description: Value(description.trim()),
+          category: Value(category.trim().isEmpty ? 'Custom' : category.trim()),
+          daysJson: daysJson,
+          createdAt: nowUtc,
+          updatedAt: nowUtc,
+        ),
+      );
+    } else {
+      await (update(customReadingPlans)..where((p) => p.id.equals(planId)))
+          .write(
+        CustomReadingPlansCompanion(
+          title: Value(title.trim()),
+          description: Value(description.trim()),
+          category: Value(category.trim().isEmpty ? 'Custom' : category.trim()),
+          daysJson: Value(daysJson),
+          updatedAt: Value(nowUtc),
+        ),
+      );
+    }
+    return (select(customReadingPlans)..where((p) => p.id.equals(planId)))
+        .getSingle();
+  }
+
+  Future<void> deleteCustomReadingPlan(String planId) async {
+    await transaction(() async {
+      await (delete(readingPlanEnrollments)
+            ..where((e) => e.planId.equals(planId)))
+          .go();
+      await (delete(customReadingPlans)..where((p) => p.id.equals(planId)))
+          .go();
+    });
+  }
+
+  Stream<List<ReadingPlanEnrollment>> watchAllEnrollments() {
+    return (select(readingPlanEnrollments)
+          ..orderBy([
+            (e) => OrderingTerm.desc(e.isActive),
+            (e) => OrderingTerm.desc(e.startedAt),
+          ]))
+        .watch();
+  }
+
+  Stream<ReadingPlanEnrollment?> watchActiveEnrollment() {
+    return (select(readingPlanEnrollments)
+          ..where((e) => e.isActive.equals(true))
+          ..orderBy([(e) => OrderingTerm.desc(e.startedAt)])
+          ..limit(1))
+        .watchSingleOrNull();
+  }
+
+  Future<ReadingPlanEnrollment> startReadingPlan(String planId) async {
+    final nowUtc = DateTime.now().toUtc();
+    return transaction(() async {
+      await update(readingPlanEnrollments).write(
+        const ReadingPlanEnrollmentsCompanion(isActive: Value(false)),
+      );
+      final existing = await (select(readingPlanEnrollments)
+            ..where((e) => e.planId.equals(planId))
+            ..limit(1))
+          .getSingleOrNull();
+      if (existing != null) {
+        await (update(readingPlanEnrollments)
+              ..where((e) => e.id.equals(existing.id)))
+            .write(
+          ReadingPlanEnrollmentsCompanion(
+            isActive: const Value(true),
+            startedAt: Value(existing.startedAt),
+          ),
+        );
+        return (select(readingPlanEnrollments)
+              ..where((e) => e.id.equals(existing.id)))
+            .getSingle();
+      }
+      final newId = _uuid.v4();
+      await into(readingPlanEnrollments).insert(
+        ReadingPlanEnrollmentsCompanion.insert(
+          id: newId,
+          planId: planId,
+          isActive: const Value(true),
+          startedAt: nowUtc,
+        ),
+      );
+      return (select(readingPlanEnrollments)..where((e) => e.id.equals(newId)))
+          .getSingle();
+    });
+  }
+
+  Future<void> setActiveEnrollment(String enrollmentId) async {
+    await transaction(() async {
+      await update(readingPlanEnrollments).write(
+        const ReadingPlanEnrollmentsCompanion(isActive: Value(false)),
+      );
+      await (update(readingPlanEnrollments)
+            ..where((e) => e.id.equals(enrollmentId)))
+          .write(const ReadingPlanEnrollmentsCompanion(isActive: Value(true)));
+    });
+  }
+
+  Future<void> leaveReadingPlan(String enrollmentId) async {
+    await (delete(readingPlanEnrollments)
+          ..where((e) => e.id.equals(enrollmentId)))
+        .go();
+  }
+
+  Future<void> resetReadingPlanProgress(String enrollmentId) async {
+    final nowUtc = DateTime.now().toUtc();
+    await transaction(() async {
+      await (delete(readingPlanDayCompletions)
+            ..where((c) => c.enrollmentId.equals(enrollmentId)))
+          .go();
+      await (update(readingPlanEnrollments)
+            ..where((e) => e.id.equals(enrollmentId)))
+          .write(
+        ReadingPlanEnrollmentsCompanion(
+          startedAt: Value(nowUtc),
+          lastCompletedAt: const Value(null),
+        ),
+      );
+    });
+  }
+
+  Stream<List<ReadingPlanDayCompletion>> watchCompletedDays(
+    String enrollmentId,
+  ) {
+    return (select(readingPlanDayCompletions)
+          ..where((c) => c.enrollmentId.equals(enrollmentId))
+          ..orderBy([(c) => OrderingTerm.asc(c.dayNumber)]))
+        .watch();
+  }
+
+  Stream<List<ReadingPlanDayCompletion>> watchAllDayCompletions() {
+    return (select(readingPlanDayCompletions)
+          ..orderBy([(c) => OrderingTerm.desc(c.completedAt)]))
+        .watch();
+  }
+
+  Future<bool> toggleDayCompletion({
+    required String enrollmentId,
+    required int dayNumber,
+    bool? completed,
+  }) async {
+    final key = '${enrollmentId}_$dayNumber';
+    final existing = await (select(readingPlanDayCompletions)
+          ..where((c) => c.id.equals(key)))
+        .getSingleOrNull();
+    final targetCompleted = completed ?? (existing == null);
+    final nowUtc = DateTime.now().toUtc();
+
+    await transaction(() async {
+      if (targetCompleted) {
+        if (existing == null) {
+          await into(readingPlanDayCompletions).insert(
+            ReadingPlanDayCompletionsCompanion.insert(
+              id: key,
+              enrollmentId: enrollmentId,
+              dayNumber: dayNumber,
+              completedAt: nowUtc,
+            ),
+          );
+        }
+        await (update(readingPlanEnrollments)
+              ..where((e) => e.id.equals(enrollmentId)))
+            .write(
+          ReadingPlanEnrollmentsCompanion(
+            lastCompletedAt: Value(nowUtc),
+          ),
+        );
+      } else if (existing != null) {
+        await (delete(readingPlanDayCompletions)
+              ..where((c) => c.id.equals(key)))
+            .go();
+      }
+    });
+
+    return targetCompleted;
+  }
+
+  Future<void> markDaysUpTo({
+    required String enrollmentId,
+    required int upToDay,
+  }) async {
+    if (upToDay <= 0) return;
+    final nowUtc = DateTime.now().toUtc();
+    await transaction(() async {
+      final existingRows = await (select(readingPlanDayCompletions)
+            ..where((c) => c.enrollmentId.equals(enrollmentId)))
+          .get();
+      final existingSet = existingRows.map((r) => r.dayNumber).toSet();
+      for (var day = 1; day <= upToDay; day++) {
+        if (existingSet.contains(day)) continue;
+        await into(readingPlanDayCompletions).insert(
+          ReadingPlanDayCompletionsCompanion.insert(
+            id: '${enrollmentId}_$day',
+            enrollmentId: enrollmentId,
+            dayNumber: day,
+            completedAt: nowUtc,
+          ),
+        );
+      }
+      await (update(readingPlanEnrollments)
+            ..where((e) => e.id.equals(enrollmentId)))
+          .write(
+        ReadingPlanEnrollmentsCompanion(
+          lastCompletedAt: Value(nowUtc),
+        ),
+      );
+    });
   }
 }

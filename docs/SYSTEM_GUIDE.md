@@ -1,6 +1,6 @@
 # EBible — System Architecture & Code Guide
 
-**Last updated:** 2026-12-06  
+**Last updated:** 2026-12-30  
 **Purpose:** A simple, straightforward guide to understand how **EBible** is designed (System Architecture), where everything lives (Code Structure), and how every class works under the hood (Class-by-Class Guide).  
 > **Maintenance Rule:** This document is updated every time a new feature or architectural change is added.
 
@@ -179,13 +179,13 @@ Bible_App/
 | `core/connectivity/connectivity_banner.dart` | Shows the minimal `"Offline Mode"` top strip when disconnected and the `"You are Offline"` bottom sheet if a user taps an online-only tab while offline. |
 | `core/database/bible_translation.dart` | `BibleTranslation` enum (`kjv`, `tagalog`) mapping codes, labels (`KJV` / `TAG`), citation tags, and bundled asset/local filenames. |
 | `core/database/kjv_database.dart` | Read-only SQLite helper for `kjv.db` and `tagalog.db`: loads 66 books, chapter verses, verse counts, and runs Unicode `FTS5` full-text searches. |
-| `core/database/app_database.dart` | Drift SQLite database (`schemaVersion = 5`): manages `Notes` (`ownerId`, `isPinned`, `category`, soft deletes), `NoteVerseAnchors`, `VerseBookmarks`, `PendingSyncQueue`, `appendAnchorsToNote`, `enqueueUnsyncedNotesForUser`, and bulk multi-select actions. |
+| `core/database/app_database.dart` | Drift SQLite database (`schemaVersion = 6`): manages `Notes` (`ownerId`, `isPinned`, `category`, soft deletes), `NoteVerseAnchors`, `VerseBookmarks`, `PendingSyncQueue`, `CustomReadingPlans`, `ReadingPlanEnrollments`, `ReadingPlanDayCompletions`, `appendAnchorsToNote`, `enqueueUnsyncedNotesForUser`, and bulk multi-select actions. |
 | `core/database/database_providers.dart` | Riverpod providers exposing `kjvDatabaseProvider`, `extraBibleDatabasesProvider`, `activeBibleDatabaseProvider`, and `appDatabaseProvider`. |
 | `core/routing/auth_gate.dart` | Module 4 logic (`evaluateAuthGate` & `guardOnlineAction`): decides whether an action is `allowed`, `offline`, or `needsLogin`, and remembers `intendedRoute` so you land where you wanted after signing in. |
-| `core/routing/app_router.dart` | `GoRouter` setup + responsive `AppShell` (5-tab `NavigationBar` that adapts height on compact phones and hides cleanly during Bible Reader or Notes multi-select mode). |
+| `core/routing/app_router.dart` | `GoRouter` setup + responsive `AppShell` (5-tab `NavigationBar` that adapts height on compact phones and hides cleanly during Bible Reader or Notes multi-select mode) plus offline `/plans`, `/plans/create`, and `/plans/:planId` routes. |
 | `core/theme/app_theme.dart` | Minimalist **3 Main + 1 Sub** color system (`AppColors` with AA-contrast `lightInkMuted`, `AppTheme.light()`, `AppTheme.dark()`, and `TestamentPalette`). |
 | `core/theme/responsive.dart` | Responsive layout breakpoints (`ResponsiveLayout`, `ResponsiveContext` extension, `AdaptiveContent`) adapting padding, grid columns, reader font scale, and centered tablet widths from 320dp phones up to tablets. |
-| `core/theme/reader_settings_provider.dart` | Saves and loads Reader preferences (`fontSize`, `isDarkMode`, `translation`, `lastBookId`, `lastChapter`) in `SharedPreferences`. |
+| `core/theme/reader_settings_provider.dart` | Saves and loads Reader preferences (`fontSize`, `isDarkMode`, `translation`, `showVerseOfTheDay`, `lastBookId`, `lastChapter`) in `SharedPreferences`. |
 | `core/verse_link/verse_anchor.dart` | `VerseAnchor` data model + `collapseVersesToAnchors()` / `formatAsLinkText()` helpers for multi-select verse ranges and link-only copying, plus `BibleBook` metadata. |
 | `core/verse_link/reference_parser.dart` | Bilingual (English & Tagalog) reference parser for direct search queries like `"John 3:16"`, `"Juan 3:16"`, `"Kawikaan 3:5-6"`, or `"Proverbs 13:1-4"`. |
 | `core/verse_link/verse_mention_parser.dart` | Powers guided 3-step verse autocomplete **both with and without `@`** (capped at 3, English & Tagalog aliases) plus automatic plain-text verse detection (`extractAnchorsFromText` & `findInlineVerseLinks`). |
@@ -232,7 +232,18 @@ Bible_App/
 - `friends_tab.dart`: Search bar, Incoming Requests, Sent Requests, My Friends list (with quick DM button), and Blocked list.
 - `friend_profile_screen.dart`: Shows a friend's public profile, DM button, and their `Public` note codes with one-tap `Preview` and `Import`.
 
-#### 8. `features/chat/` (Module 9 — Real-Time 1-on-1 DM & Group Chat)
+#### `features/verse_of_the_day/` (Daily Rotating Verse of the Day — Offline)
+- `verse_of_the_day_catalog.dart`: Curated 565-entry daily Scripture pool (`VerseOfTheDayCatalog`) rotating deterministically by local calendar date and resolving against `activeBibleDatabaseProvider` (KJV & Tagalog).
+- `verse_of_the_day_provider.dart`: Riverpod providers (`todayDateProvider`, `verseOfTheDayProvider`, `recentVersesOfTheDayProvider`).
+- `verse_of_the_day_card.dart`: Minimalist collapsible card at the top of `BibleReaderScreen` (`Read`, `Save` bookmark, `Note`, `Card` share-card sheet with 4 3+1 themes and 7-day history).
+
+#### `features/reading_plans/` (Popular Reading Plan Templates & Custom Plan Builder — Offline)
+- `reading_plan_models.dart`: `ReadingPassage`, `ReadingPlanDay`, `ReadingPlan`, `ReadingPlanProgress` (with streak calculation), and `ReadingScheduleGenerator` (auto-distributes selected books across target days).
+- `reading_plan_templates.dart`: 6 offline reading plan templates (*Peace & Trust* 7d, *Faith & Prayer* 7d, *The Gospels in 30 Days*, *Psalms & Proverbs* 30d, *New Testament in 90 Days*, and *Chronological Bible 1 Year* covering all 1,189 chapters).
+- `reading_plans_provider.dart`: Reactive providers for custom plans, enrollments, completions, streaks, and `activePlanReadingContextProvider` (powers the Reader's quick `"Complete Day"` banner).
+- `reading_plans_screen.dart`, `reading_plan_detail_screen.dart` & `create_reading_plan_screen.dart`: Minimalist Reading Plans hub with duration filters, active plan progress/streak card, forgiving catch-up, full day-by-day checklist, and custom plan builder (Auto-Schedule + Day-by-Day modes).
+
+#### 9. `features/chat/` (Module 9 — Real-Time 1-on-1 DM & Group Chat)
 - `chat_models.dart` & `chat_repository.dart`: Streams real-time conversations (`dm_{minUid_maxUid}` and `gc_{uuid}`) and append-only `messages` (`text`, `verse`, `share_code`, `system`) with per-member `lastReadAt` timestamps.
 - `chats_tab.dart`: Real-time conversation list with unread indicators, `New DM`, and `New Group` buttons.
 - `create_group_chat_screen.dart`: Pick a group name and invite accepted friends.
@@ -494,3 +505,7 @@ This section walks through **every class in `lib/`**, grouped in the order the a
   - Added `.github/workflows/build_ios.yml` (`macos-latest`) to build `EBible-unsigned.ipa` (`flutter build ios --release --no-codesign`) as a GitHub Actions artifact for Google Drive / sideloading distribution.
   - Hardened responsive layout across `320×568 @ 1.35x text`, `667×375` landscape, `390×844` phone, and `1024×1366` tablet (`AdaptiveContent` `heightFactor: 1.0`, `Wrap` chapter header & note meta row, compact Reader/Editor AppBar actions, scaled `_ChapterFooterBar` capsule, and `AdaptiveContent` across Auth/Share/Import/Friend/Chat screens).
   - **Release APK (`version: 6.0.0+6`):** Built and uploaded `Ebible v6.apk` (68.8 MB, Drive ID `1HxS2H3zavT1FIDM8Fs6KSKS_fSPOWReT`) to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`) and tagged `v6.0.0` to trigger the GitHub Actions iOS `.ipa` build.
+- **2026-12-30 (Verse of the Day & Reading Plans):**
+  - Added **Verse of the Day** (`lib/features/verse_of_the_day/`): 565-entry curated daily rotating pool resolved 100% offline in both KJV & Tagalog, displayed as a minimalist collapsible card at the top of `BibleReaderScreen` (`Read`, `Save` bookmark, `Note`, and `Card` share-card preview with 4 3+1 themes and 7-day history) plus a toggle in Reader Display Settings.
+  - Added **Reading Plans** (`lib/features/reading_plans/`, Drift `schemaVersion = 6`): 6 popular offline templates (*Peace & Trust* 7d, *Faith & Prayer* 7d, *The Gospels in 30 Days*, *Psalms & Proverbs* 30d, *New Testament in 90 Days*, *Chronological Bible 1 Year*) plus a **Custom Reading Plan Builder** (`Auto-Schedule` from selected books/days and `Day-by-Day` manual editor), streak tracking, catch-up helper, and Reader quick-complete session banner.
+  - **Release APK (`version: 7.0.0+7`):** Built and uploaded `Ebible v7.apk` (69.8 MB, Drive ID `1mEweV07MVwxoDC3FVlirsGQPM-ho7Cg_`) to the `KJV Bible App` Google Drive folder (`1O0Vheaqf0g8nZK55aAl0N77oBdp6_90U`) and tagged `v7.0.0`.

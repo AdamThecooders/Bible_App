@@ -16,6 +16,9 @@ import '../../features/friends/friend_profile_screen.dart';
 import '../../features/notes/notes_controller.dart';
 import '../../features/notes/notes_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/reading_plans/create_reading_plan_screen.dart';
+import '../../features/reading_plans/reading_plan_detail_screen.dart';
+import '../../features/reading_plans/reading_plans_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/share_codes/import_code_screen.dart';
 import '../../features/share_codes/share_notes_screen.dart';
@@ -154,6 +157,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/chat/:conversationId',
         builder: (context, state) => ChatRoomScreen(
           conversationId: state.pathParameters['conversationId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/plans',
+        builder: (context, state) => const ReadingPlansScreen(),
+      ),
+      GoRoute(
+        path: '/plans/create',
+        builder: (context, state) => const CreateReadingPlanScreen(),
+      ),
+      GoRoute(
+        path: '/plans/:planId',
+        builder: (context, state) => ReadingPlanDetailScreen(
+          planId: state.pathParameters['planId']!,
         ),
       ),
     ],

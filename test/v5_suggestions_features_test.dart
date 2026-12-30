@@ -307,7 +307,10 @@ void main() {
       expect(find.text('Proverbs 3'), findsOneWidget);
 
       // 3. Long-press Proverbs 3:1 -> Copy Link copies ONLY "Proverbs 3:1".
-      await tester.longPress(find.textContaining('My son, forget not my law'));
+      final v1Finder = find.textContaining('My son, forget not my law');
+      await tester.ensureVisible(v1Finder);
+      await tester.pumpAndSettle();
+      await tester.longPress(v1Finder);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('reader_selection_appbar')),
@@ -321,11 +324,19 @@ void main() {
       expect(find.byKey(const ValueKey('reader_selection_appbar')), findsNothing);
 
       // 4. Multi-select Proverbs 3:1, 3:2, 3:3 -> Link to existing "Wisdom Study" note.
-      await tester.longPress(find.textContaining('My son, forget not my law'));
+      await tester.ensureVisible(v1Finder);
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('For length of days'));
+      await tester.longPress(v1Finder);
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Let not mercy and truth'));
+      final v2Finder = find.textContaining('For length of days');
+      await tester.ensureVisible(v2Finder);
+      await tester.pumpAndSettle();
+      await tester.tap(v2Finder);
+      await tester.pumpAndSettle();
+      final v3Finder = find.textContaining('Let not mercy and truth');
+      await tester.ensureVisible(v3Finder);
+      await tester.pumpAndSettle();
+      await tester.tap(v3Finder);
       await tester.pumpAndSettle();
       expect(find.text('3 selected'), findsOneWidget);
       expect(find.text('Proverbs 3:1-3'), findsOneWidget);

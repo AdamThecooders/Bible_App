@@ -10,6 +10,7 @@ class ReaderSettings {
     this.lastBookId = 1,
     this.lastChapter = 1,
     this.translation = BibleTranslation.kjv,
+    this.showVerseOfTheDay = true,
   });
 
   final double fontSize;
@@ -17,6 +18,7 @@ class ReaderSettings {
   final int lastBookId;
   final int lastChapter;
   final BibleTranslation translation;
+  final bool showVerseOfTheDay;
 
   ReaderSettings copyWith({
     double? fontSize,
@@ -24,6 +26,7 @@ class ReaderSettings {
     int? lastBookId,
     int? lastChapter,
     BibleTranslation? translation,
+    bool? showVerseOfTheDay,
   }) {
     return ReaderSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -31,6 +34,7 @@ class ReaderSettings {
       lastBookId: lastBookId ?? this.lastBookId,
       lastChapter: lastChapter ?? this.lastChapter,
       translation: translation ?? this.translation,
+      showVerseOfTheDay: showVerseOfTheDay ?? this.showVerseOfTheDay,
     );
   }
 }
@@ -50,6 +54,7 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
             translation: BibleTranslation.fromCode(
               _prefs.getString(_kTranslationKey),
             ),
+            showVerseOfTheDay: _prefs.getBool(_kShowVodKey) ?? true,
           ),
         );
 
@@ -60,6 +65,7 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
   static const _kLastBookIdKey = 'reader_last_book_id';
   static const _kLastChapterKey = 'reader_last_chapter';
   static const _kTranslationKey = 'reader_translation';
+  static const _kShowVodKey = 'reader_show_vod';
 
   Future<void> setFontSize(double size) async {
     final clamped = size.clamp(14.0, 28.0);
@@ -76,6 +82,12 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
     if (state.translation == translation) return;
     state = state.copyWith(translation: translation);
     await _prefs.setString(_kTranslationKey, translation.code);
+  }
+
+  Future<void> setShowVerseOfTheDay(bool show) async {
+    if (state.showVerseOfTheDay == show) return;
+    state = state.copyWith(showVerseOfTheDay: show);
+    await _prefs.setBool(_kShowVodKey, show);
   }
 
   Future<void> saveLastPassage(int bookId, int chapter) async {
